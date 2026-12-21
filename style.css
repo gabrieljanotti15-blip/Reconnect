@@ -157,3 +157,40 @@ select{font:inherit;padding:10px 12px;border:2px solid var(--ceu);border-radius:
 #diag p{margin:8px 0 0}
 #admin small{font:600 .7rem "DM Sans",sans-serif;opacity:.6;vertical-align:middle}
 @media(prefers-reduced-motion:reduce){.capa img,.capaAlbum img{transition:none}}
+
+/* fotos cobrindo o quadro inteiro do topo */
+.topo{display:block;min-height:540px;padding:0;position:relative;isolation:isolate}
+.topo::after{display:none}
+.topo .texto{position:relative;z-index:2;max-width:560px;padding:72px 64px}
+.topo .moldura{position:absolute;inset:0;z-index:0}
+.topo .painel{position:absolute;inset:0;height:100%;border:0;border-radius:0;rotate:0deg;box-shadow:none}
+.topo .painel::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0a1c3af2 0,#0a1c3acc 38%,#0a1c3a33 100%)}
+.topo .painel p{display:none}
+.topo .painel img.ativa{transform:scale(1.08)}
+@media(max-width:820px){
+  .topo{min-height:520px}
+  .topo .texto{padding:44px 24px}
+  .topo .painel::after{background:linear-gradient(180deg,#0a1c3af0 0,#0a1c3aa6 70%,#0a1c3a66 100%)}
+}
+
+/* eventos */
+.eventos{padding-top:64px;scroll-margin-top:84px}
+#listaEventos{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:22px;margin-top:28px;align-items:start}
+.evento{background:#fff;border-radius:24px;overflow:hidden;border:1px solid var(--ceu);box-shadow:0 14px 30px #0f274d1f;animation:surgir .6s both;display:flex;flex-direction:column}
+.flyerbtn{position:relative;display:block;width:100%;padding:0;border-radius:0;background:linear-gradient(150deg,#3a6fb5,#173766);color:#fff;text-align:left;min-height:150px;overflow:hidden}
+.flyerbtn:hover{background:linear-gradient(150deg,#3a6fb5,#173766);box-shadow:none;transform:none}
+.flyerbtn:disabled{cursor:default}
+.flyerbtn img{display:block;width:100%;max-height:480px;object-fit:contain;background:var(--fundo-escuro);transition:scale .5s}
+.flyerbtn:not(:disabled):hover img{scale:1.04}
+.flyerbtn .data{position:absolute;top:12px;left:12px;background:#fff;color:var(--navy);font-weight:600;font-size:.85rem;padding:6px 12px;border-radius:99px;box-shadow:0 4px 12px #0004}
+.flyerbtn.semfoto .data{position:static;display:inline-block;margin:18px}
+.evento .corpo{padding:18px 20px 22px;display:flex;flex-direction:column;gap:10px}
+.evento h3{font-size:1.3rem;overflow-wrap:anywhere}
+.evento p{margin:0;opacity:.8;overflow-wrap:anywhere}
+.evento .botoes{padding:6px 0 0}
+#flyerDlg{width:min(94vw,640px);background:var(--fundo-escuro);color:#fff;padding:16px;position:relative;text-align:center}
+#flyerDlg img{max-width:100%;max-height:76vh;border-radius:12px;display:block;margin:36px auto 12px;object-fit:contain}
+#flyerDlg .fechar{position:absolute;top:12px;right:12px;background:#ffffff26;color:#fff}
+#flyerDlg .botao{background:#fff;color:var(--navy)}
+.duplo2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.linha .tag{font-size:.75rem;font-weight:600;background:var(--ceu);border-radius:99px;padding:2px 8px;margin-left:6px}

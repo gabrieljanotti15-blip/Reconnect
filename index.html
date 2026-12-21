@@ -10,6 +10,7 @@
 <body>
 <nav><div class="area">
   <a class="logo" href="#topo" aria-label="Reconnect, início"><img src="logo.png" alt="Logo Reconnect"><span class="marca">Reconnect</span></a>
+  <a class="link" id="linkEventos" href="#eventos" hidden>Eventos</a>
   <a class="link" href="#albuns">Álbuns</a>
   <a class="botao" href="#albuns">Ver fotos</a>
 </div></nav>
@@ -25,6 +26,12 @@
 </div></header>
 
 <div class="faixa" aria-hidden="true"><div><span>Reconnect · Jovens Manancial · Reviva os nossos momentos ·&nbsp;</span><span>Reconnect · Jovens Manancial · Reviva os nossos momentos ·&nbsp;</span><span>Reconnect · Jovens Manancial · Reviva os nossos momentos ·&nbsp;</span><span>Reconnect · Jovens Manancial · Reviva os nossos momentos ·&nbsp;</span></div></div>
+
+<section class="area eventos" id="eventos" hidden>
+  <h2>Próximos eventos</h2>
+  <p class="sub">Toque no flyer para ampliar e use o botão para se inscrever.</p>
+  <div id="listaEventos"></div>
+</section>
 
 <main class="area albuns" id="albuns">
   <div class="cab"><div><h2>Álbuns</h2><p class="sub">Toque em um álbum para ver as fotos.</p></div><input id="busca" type="search" placeholder="Buscar álbum" aria-label="Buscar álbum"></div>
@@ -51,6 +58,12 @@
   <div class="botoes"><span id="progresso" role="status"></span><a class="botao" id="drive" target="_blank" rel="noopener">Abrir no Drive</a><button class="suave" id="partilhar">Copiar link</button></div>
 </dialog>
 
+<dialog id="flyerDlg">
+  <button class="fechar" onclick="flyerDlg.close()" aria-label="Fechar">✕</button>
+  <img id="flyerImg" alt="Flyer do evento">
+  <div class="lbbaixo"><span id="flyerTitulo"></span><a class="botao" id="flyerInsc" target="_blank" rel="noopener noreferrer" hidden>Inscreva-se</a></div>
+</dialog>
+
 <dialog id="lightbox">
   <button class="fechar" onclick="lightbox.close()" aria-label="Fechar">✕</button>
   <button class="nav ant" id="lbAnt" aria-label="Foto anterior">‹</button>
@@ -70,8 +83,9 @@
     </div>
     <div id="form" hidden>
       <div class="abas" role="tablist">
-        <button data-aba="publicar" aria-selected="true">Publicar</button>
+        <button data-aba="publicar" aria-selected="true">Novo álbum</button>
         <button data-aba="albuns" id="tabAlbuns" aria-selected="false">Álbuns</button>
+        <button data-aba="eventos" id="tabEventos" aria-selected="false">Eventos</button>
         <button data-aba="ajustes" aria-selected="false">Ajustes</button>
         <button class="sair" id="sair">Sair</button>
       </div>
@@ -85,6 +99,24 @@
       </section>
       <section class="aba" id="aba-albuns" hidden>
         <div id="meus"></div>
+      </section>
+      <section class="aba" id="aba-eventos" hidden>
+        <label for="evTitulo">Nome do evento</label>
+        <input id="evTitulo" maxlength="80" placeholder="Ex.: Acampamento 2027">
+        <div class="duplo2">
+          <div><label for="evData">Data</label><input id="evData" type="date"></div>
+          <div><label for="evHora">Horário</label><input id="evHora" maxlength="60" placeholder="Ex.: 19h"></div>
+        </div>
+        <label for="evDesc">Descrição (opcional)</label>
+        <input id="evDesc" maxlength="300" placeholder="Uma frase sobre o evento">
+        <label for="evFlyer">Link do flyer (imagem)</label>
+        <input id="evFlyer" placeholder="Link da imagem ou da foto no Drive">
+        <label for="evInsc">Link de inscrição</label>
+        <input id="evInsc" placeholder="https://…">
+        <p class="dica">Use o flyer, o link de inscrição ou os dois. Eventos com data passada saem do site sozinhos.</p>
+        <button id="publicarEv">Publicar evento</button>
+        <h3>Eventos publicados</h3>
+        <div id="meusEventos"></div>
       </section>
       <section class="aba" id="aba-ajustes" hidden>
         <label for="api">Chave da API do Google</label>

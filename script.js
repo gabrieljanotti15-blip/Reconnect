@@ -329,4 +329,93 @@ $("publicar").onclick = async () => {
   $("msg").textContent = error ? "Não foi possível publicar. Rode o banco.sql." : "Publicado!";
   if (!error) { $("nome").value = $("link").value = ""; carregar(); }
 };
-lerChave().then(carregar);
+// ===== Eventos =====
+let eventos = [];
+function urlOk(v) {
+  v = v.trim().replace(/^http:\/\//i, "https://");
+  if (!v) return "";
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) v = "https://" + v;
+  return /^https:\/\/[^\s]+\.[^\s]+$/i.test(v) ? v : "";
+}
+function imagemDe(link) {
+  link = link.trim();
+  const d = link.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([\w-]{10,})/);
+  return d ? `https://drive.google.com/thumbnail?id=${d[1]}&sz=w1200` : urlOk(link);
+}
+function quando(e) {
+  const dia = e.data_evento ? new Date(e.data_evento + "T12:00:00").toLocaleDateString("pt-BR", {weekday: "long", day: "numeric", month: "long"}) : "";
+  return [dia, e.horario].filter(Boolean).join(" · ");
+}
+function abrirFlyer(e) {
+  $("flyerImg").referrerPolicy = "no-referrer";
+  $("flyerImg").src = e.flyer;
+  $("flyerTitulo").textContent = e.titulo;
+  $("flyerInsc").hidden = !e.inscricao;
+  if (e.inscricao) $("flyerInsc").href = e.inscricao;
+  $("flyerDlg").showModal();
+}
+function cartaoEvento(e) {
+  const card = el("article", "", "evento"), capa = el("button", "", "flyerbtn");
+  const q = quando(e);
+  if (e.flyer) {
+    const img = document.createElement("img");
+    img.src = e.flyer; img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
+    img.onerror = () => { img.remove(); capa.classList.add("semfoto"); };
+    capa.append(img);
+    capa.onclick = () => abrirFlyer(e);
+    capa.setAttribute("aria-label", "Ampliar flyer de " + e.titulo);
+  } else { capa.disabled = true; capa.classList.add("semfoto"); }
+  if (q) capa.append(el("span", q, "data"));
+  if (!e.flyer && !q) capa.hidden = true;
+  const corpo = el("div", "", "corpo");
+  corpo.append(el("h3", e.titulo));
+  if (e.descricao) corpo.append(el("p", e.descricao));
+  const botoes = el("div", "", "botoes");
+  if (e.inscricao) {
+    const a = el("a", "Inscreva-se", "botao");
+    a.href = e.inscricao; a.target = "_blank"; a.rel = "noopener noreferrer";
+    botoes.append(a);
+  }
+  if (e.flyer) { const v = el("button", "Ver flyer", "suave"); v.onclick = () => abrirFlyer(e); botoes.append(v); }
+  if (botoes.children.length) corpo.append(botoes);
+  card.append(capa, corpo);
+  return card;
+}
+function desenharEventos() {
+  const hoje = new Date().toLocaleDateString("sv-SE");
+  const ativos = eventos.filter(e => !e.data_evento || e.data_evento >= hoje);
+  $("eventos").hidden = $("linkEventos").hidden = !ativos.length;
+  $("listaEventos").replaceChildren(...ativos.map(cartaoEvento));
+  $("tabEventos").textContent = "Eventos (" + eventos.length + ")";
+  $("meusEventos").replaceChildren(...(eventos.length ? eventos.map(e => {
+    const linha = el("div", "", "linha"), x = el("button", "Excluir"), nome = el("span", e.titulo, "nomeLinha");
+    if (e.data_evento && e.data_evento < hoje) nome.append(el("span", "encerrado", "tag"));
+    x.onclick = async () => {
+      if (x.textContent !== "Confirmar") return x.textContent = "Confirmar";
+      const {data, error} = await db.rpc("excluir_evento", {senha: senhaAdmin, alvo: e.id});
+      $("msg").textContent = error || !data ? "Não foi possível excluir o evento." : "Evento excluído.";
+      carregarEventos();
+    };
+    linha.append(el("span", e.titulo[0].toUpperCase(), "ini"), nome, x);
+    return linha;
+  }) : [el("p", "Nenhum evento publicado ainda.", "vazio")]));
+}
+async function carregarEventos() {
+  if (!db) return;
+  const {data, error} = await db.from("eventos").select("*").order("data_evento", {ascending: true, nullsFirst: false});
+  if (error) return;
+  eventos = data; desenharEventos();
+}
+$("publicarEv").onclick = async () => {
+  const titulo = $("evTitulo").value.trim(), insc = urlOk($("evInsc").value), flyer = imagemDe($("evFlyer").value);
+  if (!titulo) return $("msg").textContent = "Informe o nome do evento.";
+  if ($("evInsc").value.trim() && !insc) return $("msg").textContent = "O link de inscrição precisa ser um endereço de site.";
+  if ($("evFlyer").value.trim() && !flyer) return $("msg").textContent = "O link do flyer precisa ser de uma imagem ou de uma foto do Drive.";
+  if (!insc && !flyer) return $("msg").textContent = "Coloque o link de inscrição, o flyer, ou os dois.";
+  $("msg").textContent = "Publicando…";
+  const {error} = await db.rpc("publicar_evento", {senha: senhaAdmin, titulo, data_evento: $("evData").value || null,
+    horario: $("evHora").value.trim(), descricao: $("evDesc").value.trim(), flyer, inscricao: insc});
+  $("msg").textContent = error ? "Não foi possível publicar. Rode o eventos.sql no Supabase." : "Evento publicado!";
+  if (!error) { ["evTitulo", "evData", "evHora", "evDesc", "evFlyer", "evInsc"].forEach(i => $(i).value = ""); carregarEventos(); }
+};
+lerChave().then(carregar).then(carregarEventos);
