@@ -36,6 +36,8 @@
 
 <dialog id="visor">
   <div class="topodialog"><h2 id="titulo"></h2><button class="fechar" onclick="visor.close()" aria-label="Fechar">✕</button></div>
+  <div id="capaAlbum" class="capaAlbum" hidden></div>
+  <p id="avisoVisor" class="avisoVisor" hidden></p>
   <div id="barraSel" class="barrasel" hidden>
     <button class="suave" id="selTodas">Selecionar todas</button>
     <span id="contSel">0 selecionadas</span>
@@ -58,7 +60,7 @@
 </dialog>
 
 <dialog id="admin">
-  <div class="topodialog escuro"><div><span class="selo">Área da liderança</span><h2>Painel admin</h2></div><button class="fechar" onclick="admin.close()" aria-label="Fechar">✕</button></div>
+  <div class="topodialog escuro"><div><span class="selo">Área da liderança</span><h2>Painel admin <small>v3</small></h2></div><button class="fechar" onclick="admin.close()" aria-label="Fechar">✕</button></div>
   <div class="corpo">
     <div id="login">
       <p>Digite a senha para gerenciar os álbuns.</p>
@@ -88,7 +90,8 @@
         <label for="api">Chave da API do Google</label>
         <input id="api" placeholder="Cole a chave aqui" autocomplete="off">
         <p class="dica">Ela faz as fotos passarem no topo e virarem capa dos álbuns.</p>
-        <button id="salvarApi">Salvar chave</button>
+        <div class="duplo"><button id="salvarApi">Salvar chave</button><button class="suave" id="testarApi">Testar chave</button></div>
+        <div id="diag" role="status"></div>
       </section>
     </div>
     <p id="msg" role="status"></p>

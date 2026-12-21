@@ -144,3 +144,16 @@ select{font:inherit;padding:10px 12px;border:2px solid var(--ceu);border-radius:
 .acoesLb{display:flex;flex-wrap:wrap;gap:8px}
 #lightbox .suave{background:#ffffff26;color:#fff}
 #lightbox .suave:hover{background:#ffffff40}
+
+/* fotos passando em cada álbum */
+.capa img{opacity:0;transition:opacity 1s,scale .6s}
+.capa img.ativa{opacity:1}
+.capaAlbum{position:relative;height:230px;background:var(--ceu);overflow:hidden;cursor:pointer}
+.capaAlbum img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1s}
+.capaAlbum img.ativa{opacity:1}
+.avisoVisor{margin:0;padding:12px 22px;background:#fff4e5;color:#7a4a00;font-size:.92rem;font-weight:600}
+.duplo{display:flex;gap:10px}
+.duplo button{flex:1;margin-top:18px;width:auto}
+#diag p{margin:8px 0 0}
+#admin small{font:600 .7rem "DM Sans",sans-serif;opacity:.6;vertical-align:middle}
+@media(prefers-reduced-motion:reduce){.capa img,.capaAlbum img{transition:none}}

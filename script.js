@@ -35,6 +35,7 @@ async function lerChave() {
   $("api").value = GOOGLE_CHAVE;
 }
 function desenhar() {
+  parado(giros);
   listarAdmin();
   const t = $("busca").value.trim().toLowerCase();
   const vistos = albuns.filter(a => a.nome.toLowerCase().includes(t));
@@ -45,7 +46,7 @@ function desenhar() {
     capa.setAttribute("aria-label", "Ver fotos de " + a.nome);
     capa.onclick = () => abrir(a);
     capa.append(el("span", a.nome[0].toUpperCase(), "letra"), el("span", "", "sombra"), el("span", a.nome, "nome"), el("span", "Ver fotos →", "ver"));
-    fotosDe(a.pasta).then(ids => ids[0] && capa.prepend(foto(ids[0], 600)));
+    fotosDe(a.pasta).then(ids => girar(capa, ids.slice(0, 6), 600, giros));
     card.append(capa);
     return card;
   }));
@@ -62,7 +63,7 @@ function fotosDe(pasta) {
 }
 function foto(id, largura) {
   const img = document.createElement("img");
-  img.referrerPolicy = "no-referrer"; img.alt = "";
+  img.referrerPolicy = "no-referrer"; img.alt = ""; img.dataset.id = id;
   img.onerror = () => img.remove();
   img.src = `https://drive.google.com/thumbnail?id=${id}&sz=w${largura}`;
   return img;
@@ -87,7 +88,34 @@ async function carregar() {
   if (error) return $("aviso").textContent = "Não foi possível carregar. Atualize a página.";
   albuns = data; desenhar(); passarFotos();
 }
-const listas = {};
+const giros = [], girosBanner = [];
+const parado = lista => lista.splice(0).forEach(g => { clearTimeout(g); clearInterval(g); });
+function girar(caixa, ids, largura, lista) {
+  if (!ids.length) return;
+  const imgs = ids.map(id => foto(id, largura));
+  caixa.prepend(...imgs);
+  imgs[0].classList.add("ativa");
+  if (imgs.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  lista.push(setTimeout(() => lista.push(setInterval(() => {
+    const v = imgs.filter(m => m.isConnected);
+    if (v.length < 2) return;
+    const i = v.findIndex(m => m.classList.contains("ativa"));
+    if (i >= 0) v[i].classList.remove("ativa");
+    v[(i + 1) % v.length].classList.add("ativa");
+  }, 3000)), Math.random() * 2500));
+}
+const listas = {}, erros = {};
+function motivo(pasta) {
+  if (!GOOGLE_CHAVE) return "Falta salvar a chave do Google em Ajustes.";
+  const e = erros[pasta];
+  if (!e) return "A pasta não tem fotos direto nela (ou só tem subpastas).";
+  const m = (e.message || "") + JSON.stringify(e.errors || []) + (e.status || "");
+  if (/API key not valid|keyInvalid|API_KEY_INVALID/i.test(m)) return "A chave do Google é inválida. Copie de novo no Google Cloud.";
+  if (/has not been used|accessNotConfigured|SERVICE_DISABLED|is disabled/i.test(m)) return "Ative a Google Drive API no projeto da chave.";
+  if (/referer|referrer|IP address|API_KEY_HTTP|API_KEY_IP/i.test(m)) return "A restrição de site da chave não bate com o endereço do site. Para testar, tire a restrição de site.";
+  if (e.code === 404 || /not found/i.test(m)) return "Pasta não encontrada. Confira o link e se ela está como Qualquer pessoa com o link.";
+  return "Erro do Google (" + (e.code || "?") + "): " + (e.message || "sem detalhes");
+}
 function listarFotos(pasta) {
   if (!pasta || !GOOGLE_CHAVE) return Promise.resolve([]);
   return listas[pasta] ||= (async () => {
@@ -96,12 +124,13 @@ function listarFotos(pasta) {
     try {
       do {
         const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=200&orderBy=name&fields=nextPageToken,files(id,name)&key=${GOOGLE_CHAVE}${token && "&pageToken=" + token}`);
-        if (!r.ok) break;
-        const d = await r.json();
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { erros[pasta] = d.error || {code: r.status}; break; }
         tudo.push(...d.files); token = d.nextPageToken || "";
       } while (token && tudo.length < 400);
-    } catch (e) {}
+    } catch (e) { erros[pasta] = {message: "sem conexão com o Google"}; }
     if (!tudo.length) delete listas[pasta];
+    else delete erros[pasta];
     return tudo;
   })();
 }
@@ -190,6 +219,7 @@ let tocando = null;
 function parar() { clearInterval(tocando); tocando = null; $("lbPlay").textContent = "▶ Reproduzir"; }
 async function abrir(a) {
   atual = a; fotosAtuais = [];
+  parado(girosBanner); $("capaAlbum").replaceChildren(); $("capaAlbum").hidden = $("avisoVisor").hidden = true;
   $("titulo").textContent = a.nome;
   $("grade").hidden = $("barraSel").hidden = $("previa").hidden = true;
   escolhidas.clear();
@@ -200,6 +230,8 @@ async function abrir(a) {
   const fotos = await listarFotos(a.pasta);
   if (atual !== a) return;
   if (!fotos.length) {
+    $("avisoVisor").textContent = logado ? "Aviso para a liderança: " + motivo(a.pasta) : "Mostrando a prévia simples do Drive. Tente de novo mais tarde para selecionar e baixar fotos.";
+    $("avisoVisor").hidden = false;
     $("previa").src = a.pasta ? "https://drive.google.com/embeddedfolderview?id=" + a.pasta + "#grid" : "about:blank";
     $("previa").hidden = false;
     return;
@@ -213,9 +245,15 @@ async function abrir(a) {
     t.dataset.id = f.id; t.append(ab, mk);
     return t;
   }));
-  $("grade").hidden = $("barraSel").hidden = false;
+  $("grade").hidden = $("barraSel").hidden = $("capaAlbum").hidden = false;
+  girar($("capaAlbum"), fotos.slice(0, 10).map(f => f.id), 1000, girosBanner);
   atualizarSel();
 }
+$("capaAlbum").onclick = () => {
+  const ativa = $("capaAlbum").querySelector(".ativa"), i = ativa ? fotosAtuais.findIndex(f => f.id === ativa.dataset.id) : 0;
+  verFoto(Math.max(0, i));
+};
+$("visor").onclose = () => parado(girosBanner);
 $("selTodas").onclick = () => {
   const todas = escolhidas.size === fotosAtuais.length;
   escolhidas.clear();
@@ -267,8 +305,20 @@ $("salvarApi").onclick = async () => {
   desenhar(); passarFotos();
   if (albuns.length) {
     const n = (await listarFotos(albuns[0].pasta)).length;
-    $("msg").textContent = n ? `Chave salva! Encontrei ${n} foto(s) em "${albuns[0].nome}".` : "Chave salva, mas não achei fotos. Confira se a pasta está compartilhada e se a Drive API está ativa.";
+    $("msg").textContent = n ? `Chave salva! Encontrei ${n} foto(s) em "${albuns[0].nome}".` : "Chave salva, mas: " + motivo(albuns[0].pasta);
   }
+};
+$("testarApi").onclick = async () => {
+  GOOGLE_CHAVE = $("api").value.trim();
+  if (!albuns.length) return $("diag").replaceChildren(el("p", "Publique um álbum primeiro para testar.", "dica"));
+  $("diag").replaceChildren(el("p", "Testando…", "dica"));
+  Object.keys(listas).forEach(k => delete listas[k]);
+  const linhas = [];
+  for (const a of albuns) {
+    const f = await listarFotos(a.pasta);
+    linhas.push(el("p", a.nome + ": " + (f.length ? f.length + " foto(s) encontradas ✓" : motivo(a.pasta)), "dica"));
+  }
+  $("diag").replaceChildren(...linhas);
 };
 $("sair").onclick = () => { senhaAdmin = ""; sessao(false); };
 $("publicar").onclick = async () => {
