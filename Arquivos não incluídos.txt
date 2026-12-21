@@ -1,4 +1,1 @@
-Arquivos não incluídos neste arquivo zip porque não foram encontrados:
-- outputs/site/config.sql
 
-Para obter um arquivo desta lista, peça ao Claude que o gere novamente na conversa original.
