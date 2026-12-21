@@ -8,33 +8,74 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<nav><div class="area"><img src="logo.png" alt="Logo Reconnect"><span class="marca">Reconnect</span><a class="botao" href="#albuns">Ver fotos</a></div></nav>
-<header class="area"><div class="topo">
-  <div><h1>Reviva os nossos momentos</h1><p>As fotos dos encontros dos Jovens Manancial, num só lugar.</p><a class="botao" href="#albuns">Explorar álbuns</a></div>
-  <div class="painel" aria-hidden="true"><p>As fotos dos álbuns vão passar aqui.</p></div>
+<nav><div class="area">
+  <a class="logo" href="#topo" aria-label="Reconnect, início"><img src="logo.png" alt="Logo Reconnect"><span class="marca">Reconnect</span></a>
+  <a class="link" href="#albuns">Álbuns</a>
+  <a class="botao" href="#albuns">Ver fotos</a>
+</div></nav>
+
+<header class="area" id="topo"><div class="topo">
+  <div class="texto">
+    <span class="selo">Jovens Manancial</span>
+    <h1>Reviva os nossos momentos</h1>
+    <p>Cada encontro, cada risada, cada história. Tudo guardado num só lugar para você rever e compartilhar.</p>
+    <div class="acoes"><a class="botao claro" href="#albuns">Explorar álbuns</a><span class="num" id="contagem">0 álbuns</span></div>
+  </div>
+  <div class="moldura"><div class="painel" aria-hidden="true"><p>As fotos dos álbuns vão passar aqui.</p></div></div>
 </div></header>
+
+<div class="faixa" aria-hidden="true"><div><span>Reconnect · Jovens Manancial · Reviva os nossos momentos ·&nbsp;</span><span>Reconnect · Jovens Manancial · Reviva os nossos momentos ·&nbsp;</span><span>Reconnect · Jovens Manancial · Reviva os nossos momentos ·&nbsp;</span><span>Reconnect · Jovens Manancial · Reviva os nossos momentos ·&nbsp;</span></div></div>
+
 <main class="area albuns" id="albuns">
-  <div class="cab"><h2>Álbuns</h2><input id="busca" type="search" placeholder="Buscar álbum" aria-label="Buscar álbum"></div>
+  <div class="cab"><div><h2>Álbuns</h2><p class="sub">Toque em um álbum para ver as fotos.</p></div><input id="busca" type="search" placeholder="Buscar álbum" aria-label="Buscar álbum"></div>
   <p id="aviso" role="status">Carregando…</p>
   <div id="lista"></div>
 </main>
-<footer><div class="area">Reconnect · Jovens Manancial <button id="abrirAdmin">Área da liderança</button></div></footer>
+
+<footer><div class="area"><span>Reconnect · Jovens Manancial</span><button id="abrirAdmin">Área da liderança</button></div></footer>
 
 <dialog id="visor">
-  <h2 id="titulo"></h2>
+  <div class="topodialog"><h2 id="titulo"></h2><button class="fechar" onclick="visor.close()" aria-label="Fechar">✕</button></div>
   <iframe id="previa" title="Prévia das fotos"></iframe>
-  <a class="botao" id="drive" target="_blank" rel="noopener">Abrir no Drive</a>
-  <button id="partilhar">Copiar link</button>
-  <button onclick="visor.close()">Fechar</button>
+  <div class="botoes"><a class="botao" id="drive" target="_blank" rel="noopener">Abrir no Drive</a><button class="suave" id="partilhar">Copiar link</button></div>
 </dialog>
+
 <dialog id="admin">
-  <h2>Liderança</h2>
-  <div id="login"><input id="senha" type="password" placeholder="Senha" aria-label="Senha"><button id="entrar">Entrar</button></div>
-  <div id="form" hidden><input id="nome" placeholder="Nome do álbum" maxlength="60"><input id="link" placeholder="Link da pasta do Drive"><button id="publicar">Publicar álbum</button> <button id="sair">Sair</button>
-    <h3>Álbuns publicados</h3><div id="meus"></div>
-    <h3>Chave da API do Google</h3><input id="api" placeholder="Cole a chave aqui" aria-label="Chave da API do Google" autocomplete="off"><button id="salvarApi">Salvar chave</button></div>
-  <p id="msg" role="status"></p>
-  <button onclick="admin.close()">Fechar</button>
+  <div class="topodialog escuro"><div><span class="selo">Área da liderança</span><h2>Painel admin</h2></div><button class="fechar" onclick="admin.close()" aria-label="Fechar">✕</button></div>
+  <div class="corpo">
+    <div id="login">
+      <p>Digite a senha para gerenciar os álbuns.</p>
+      <label for="senha">Senha</label>
+      <input id="senha" type="password" autocomplete="current-password">
+      <button id="entrar">Entrar</button>
+    </div>
+    <div id="form" hidden>
+      <div class="abas" role="tablist">
+        <button data-aba="publicar" aria-selected="true">Publicar</button>
+        <button data-aba="albuns" id="tabAlbuns" aria-selected="false">Álbuns</button>
+        <button data-aba="ajustes" aria-selected="false">Ajustes</button>
+        <button class="sair" id="sair">Sair</button>
+      </div>
+      <section class="aba" id="aba-publicar">
+        <label for="nome">Nome do álbum</label>
+        <input id="nome" placeholder="Ex.: Retiro 2026" maxlength="60">
+        <label for="link">Link da pasta do Drive</label>
+        <input id="link" placeholder="https://drive.google.com/drive/folders/…">
+        <p class="dica">A pasta precisa estar como "Qualquer pessoa com o link".</p>
+        <button id="publicar">Publicar álbum</button>
+      </section>
+      <section class="aba" id="aba-albuns" hidden>
+        <div id="meus"></div>
+      </section>
+      <section class="aba" id="aba-ajustes" hidden>
+        <label for="api">Chave da API do Google</label>
+        <input id="api" placeholder="Cole a chave aqui" autocomplete="off">
+        <p class="dica">Ela faz as fotos passarem no topo e virarem capa dos álbuns.</p>
+        <button id="salvarApi">Salvar chave</button>
+      </section>
+    </div>
+    <p id="msg" role="status"></p>
+  </div>
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>

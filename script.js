@@ -19,10 +19,12 @@ async function excluir(botao, id) {
   carregar();
 }
 function listarAdmin() {
+  $("tabAlbuns").textContent = "Álbuns (" + albuns.length + ")";
+  if (!albuns.length) return $("meus").replaceChildren(el("p", "Nenhum álbum publicado ainda.", "vazio"));
   $("meus").replaceChildren(...albuns.map(a => {
     const linha = el("div", "", "linha"), x = el("button", "Excluir");
     x.onclick = () => excluir(x, a.id);
-    linha.append(el("span", a.nome), x);
+    linha.append(el("span", a.nome[0].toUpperCase(), "ini"), el("span", a.nome, "nomeLinha"), x);
     return linha;
   }));
 }
@@ -37,14 +39,14 @@ function desenhar() {
   const t = $("busca").value.trim().toLowerCase();
   const vistos = albuns.filter(a => a.nome.toLowerCase().includes(t));
   $("aviso").textContent = vistos.length ? "" : "Nenhum álbum por aqui ainda.";
+  $("contagem").textContent = albuns.length + (albuns.length === 1 ? " álbum" : " álbuns");
   $("lista").replaceChildren(...vistos.map(a => {
-    const card = el("article", ""), info = el("div", "", "info");
-    const capa = el("button", a.nome[0].toUpperCase(), "capa");
+    const card = el("article", ""), capa = el("button", "", "capa");
     capa.setAttribute("aria-label", "Ver fotos de " + a.nome);
     capa.onclick = () => abrir(a);
-    info.append(el("span", a.nome));
-    fotosDe(a.pasta).then(ids => ids[0] && capa.append(foto(ids[0], 600)));
-    card.append(capa, info);
+    capa.append(el("span", a.nome[0].toUpperCase(), "letra"), el("span", "", "sombra"), el("span", a.nome, "nome"), el("span", "Ver fotos →", "ver"));
+    fotosDe(a.pasta).then(ids => ids[0] && capa.prepend(foto(ids[0], 600)));
+    card.append(capa);
     return card;
   }));
 }
@@ -94,6 +96,11 @@ function abrir(a) {
 function sessao(ativa) {
   logado = ativa; $("login").hidden = ativa; $("form").hidden = !ativa; desenhar();
 }
+document.querySelectorAll(".abas button[data-aba]").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".abas button[data-aba]").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll(".aba").forEach(a => a.hidden = a.id !== "aba-" + b.dataset.aba);
+  $("msg").textContent = "";
+});
 $("busca").oninput = desenhar;
 $("partilhar").onclick = () => navigator.clipboard.writeText($("drive").href).then(() => $("partilhar").textContent = "Link copiado!");
 $("senha").onkeydown = e => { if (e.key === "Enter") $("entrar").click(); };
@@ -120,6 +127,7 @@ $("sair").onclick = () => { senhaAdmin = ""; sessao(false); };
 $("publicar").onclick = async () => {
   const nome = $("nome").value.trim(), m = $("link").value.match(/(?:folders\/|[?&]id=)([\w-]{10,})/);
   if (!nome || !m) return $("msg").textContent = "Informe o nome e o link de uma pasta do Drive.";
+  $("msg").textContent = "Publicando…";
   const {error} = await db.rpc("publicar", {senha: senhaAdmin, nome, pasta: m[1]});
   $("msg").textContent = error ? "Não foi possível publicar. Rode o banco.sql." : "Publicado!";
   if (!error) { $("nome").value = $("link").value = ""; carregar(); }
