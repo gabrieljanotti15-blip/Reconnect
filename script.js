@@ -39,7 +39,7 @@ function desenhar() {
   }));
 }
 // Chave de API do Google, restrita à Drive API e ao endereço do seu site
-const GOOGLE_CHAVE = "COLE_A_CHAVE_DO_GOOGLE";
+const GOOGLE_CHAVE = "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";
 const cache = {};
 function fotosDe(pasta) {
   if (!pasta || GOOGLE_CHAVE.startsWith("COLE")) return Promise.resolve([]);
