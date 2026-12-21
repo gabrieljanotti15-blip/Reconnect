@@ -58,3 +58,7 @@ article:hover .capa img{scale:1.08}
 #admin{width:min(92vw,380px);text-align:center}
 #admin input,#admin button{width:100%;margin:6px 0}
 @media(max-width:720px){.topo{padding:28px 20px;border-radius:24px}.topo .painel{height:300px}}
+
+#admin h3{margin:20px 0 6px}
+.linha{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;overflow-wrap:anywhere}
+#admin .linha button{width:auto;background:#b3261e}

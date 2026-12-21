@@ -2,19 +2,38 @@
 const SUPABASE_URL = "https://sefuzyfihyfmakghmbww.supabase.co";
 const SUPABASE_CHAVE = "sb_publishable_ehIXc66HryE4_NdOZ4tIrg_qQWGKEct";
 
-// E-mail do usuário admin criado no Supabase (fica oculto na tela, só a senha é digitada)
-const ADMIN_EMAIL = "admin@gmail.com";
 
 const $ = id => document.getElementById(id);
 const db = SUPABASE_URL.startsWith("http") ? supabase.createClient(SUPABASE_URL, SUPABASE_CHAVE) : null;
-let albuns = [], logado = false;
+let albuns = [], logado = false, senhaAdmin = "";
 
 function el(tag, texto, classe) {
   const e = document.createElement(tag);
   e.textContent = texto; e.className = classe || "";
   return e;
 }
+async function excluir(botao, id) {
+  if (botao.textContent !== "Confirmar") return botao.textContent = "Confirmar";
+  const {data, error} = await db.rpc("excluir", {senha: senhaAdmin, alvo: id});
+  $("msg").textContent = error || !data ? "Não foi possível excluir." : "Álbum excluído.";
+  carregar();
+}
+function listarAdmin() {
+  $("meus").replaceChildren(...albuns.map(a => {
+    const linha = el("div", "", "linha"), x = el("button", "Excluir");
+    x.onclick = () => excluir(x, a.id);
+    linha.append(el("span", a.nome), x);
+    return linha;
+  }));
+}
+async function lerChave() {
+  if (!db) return;
+  const {data} = await db.from("config").select("valor").eq("nome", "google").maybeSingle();
+  GOOGLE_CHAVE = data ? data.valor : "";
+  $("api").value = GOOGLE_CHAVE;
+}
 function desenhar() {
+  listarAdmin();
   const t = $("busca").value.trim().toLowerCase();
   const vistos = albuns.filter(a => a.nome.toLowerCase().includes(t));
   $("aviso").textContent = vistos.length ? "" : "Nenhum álbum por aqui ainda.";
@@ -24,25 +43,16 @@ function desenhar() {
     capa.setAttribute("aria-label", "Ver fotos de " + a.nome);
     capa.onclick = () => abrir(a);
     info.append(el("span", a.nome));
-    if (logado) {
-      const x = el("button", "Remover");
-      x.onclick = async () => {
-        if (x.textContent === "Remover") return x.textContent = "Confirmar";
-        const {error} = await db.from("albuns").delete().eq("id", a.id);
-        error ? $("aviso").textContent = "Não foi possível remover." : carregar();
-      };
-      info.append(x);
-    }
     fotosDe(a.pasta).then(ids => ids[0] && capa.append(foto(ids[0], 600)));
     card.append(capa, info);
     return card;
   }));
 }
 // Chave de API do Google, restrita à Drive API e ao endereço do seu site
-const GOOGLE_CHAVE = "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";
+let GOOGLE_CHAVE = ""; // salva pelo painel admin
 const cache = {};
 function fotosDe(pasta) {
-  if (!pasta || GOOGLE_CHAVE.startsWith("COLE")) return Promise.resolve([]);
+  if (!pasta || !GOOGLE_CHAVE) return Promise.resolve([]);
   const q = encodeURIComponent(`'${pasta}' in parents and mimeType contains 'image/' and trashed=false`);
   return cache[pasta] ||= fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=12&fields=files(id)&key=${GOOGLE_CHAVE}`)
     .then(r => r.ok ? r.json() : {files: []})
@@ -90,17 +100,28 @@ $("senha").onkeydown = e => { if (e.key === "Enter") $("entrar").click(); };
 $("abrirAdmin").onclick = () => $("admin").showModal();
 $("entrar").onclick = async () => {
   if (!db) return $("msg").textContent = "Configure o Supabase primeiro.";
-  const {error} = await db.auth.signInWithPassword({email: ADMIN_EMAIL, password: $("senha").value});
-  $("senha").value = "";
-  $("msg").textContent = error ? "Senha incorreta." : "";
-  if (!error) sessao(true);
+  const senha = $("senha").value;
+  $("msg").textContent = "Entrando…";
+  const {error} = await db.rpc("entrar", {senha});
+  $("msg").textContent = error ? (error.message.includes("Senha") ? "Senha incorreta." : "Erro no banco. Rode o banco.sql.") : "";
+  if (error) return;
+  senhaAdmin = senha; $("senha").value = ""; sessao(true);
 };
-$("sair").onclick = async () => { await db.auth.signOut(); sessao(false); };
+$("salvarApi").onclick = async () => {
+  const valor = $("api").value.trim();
+  const {error} = await db.rpc("salvar_chave", {senha: senhaAdmin, valor});
+  $("msg").textContent = error ? "Não foi possível salvar. Rode o banco.sql." : "Chave salva!";
+  if (error) return;
+  GOOGLE_CHAVE = valor;
+  Object.keys(cache).forEach(k => delete cache[k]);
+  desenhar(); passarFotos();
+};
+$("sair").onclick = () => { senhaAdmin = ""; sessao(false); };
 $("publicar").onclick = async () => {
   const nome = $("nome").value.trim(), m = $("link").value.match(/(?:folders\/|[?&]id=)([\w-]{10,})/);
   if (!nome || !m) return $("msg").textContent = "Informe o nome e o link de uma pasta do Drive.";
-  const {error} = await db.from("albuns").insert({nome, pasta: m[1]});
-  $("msg").textContent = error ? "Não foi possível publicar. Confira o e-mail no SQL." : "Publicado!";
+  const {error} = await db.rpc("publicar", {senha: senhaAdmin, nome, pasta: m[1]});
+  $("msg").textContent = error ? "Não foi possível publicar. Rode o banco.sql." : "Publicado!";
   if (!error) { $("nome").value = $("link").value = ""; carregar(); }
 };
-carregar().then(() => db && db.auth.getSession()).then(r => r && r.data.session && sessao(true));
+lerChave().then(carregar);

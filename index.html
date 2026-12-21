@@ -30,7 +30,9 @@
 <dialog id="admin">
   <h2>Liderança</h2>
   <div id="login"><input id="senha" type="password" placeholder="Senha" aria-label="Senha"><button id="entrar">Entrar</button></div>
-  <div id="form" hidden><input id="nome" placeholder="Nome do álbum" maxlength="60"><input id="link" placeholder="Link da pasta do Drive"><button id="publicar">Publicar álbum</button> <button id="sair">Sair</button></div>
+  <div id="form" hidden><input id="nome" placeholder="Nome do álbum" maxlength="60"><input id="link" placeholder="Link da pasta do Drive"><button id="publicar">Publicar álbum</button> <button id="sair">Sair</button>
+    <h3>Álbuns publicados</h3><div id="meus"></div>
+    <h3>Chave da API do Google</h3><input id="api" placeholder="Cole a chave aqui" aria-label="Chave da API do Google" autocomplete="off"><button id="salvarApi">Salvar chave</button></div>
   <p id="msg" role="status"></p>
   <button onclick="admin.close()">Fechar</button>
 </dialog>
