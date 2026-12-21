@@ -128,3 +128,19 @@ button.fechar:hover{background:var(--erro);color:#fff}
 .nav{position:absolute;top:50%;translate:0 -50%;width:48px;height:64px;padding:0;font-size:2rem;background:#ffffff26}
 .nav.ant{left:8px}.nav.prox{right:8px}
 .lbbaixo{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 8px;overflow-wrap:anywhere;text-align:left}
+
+/* seleção e apresentação */
+.barrasel{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 22px;background:var(--fundo);border-bottom:1px solid var(--ceu)}
+#contSel{font-weight:600;margin-right:auto}
+.fmt{display:flex;align-items:center;gap:8px;margin:0}
+select{font:inherit;padding:10px 12px;border:2px solid var(--ceu);border-radius:10px;background:#fff;color:var(--navy)}
+#baixarTudo:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.tile{position:relative;aspect-ratio:1}
+.grade .tile button.abre{width:100%;height:100%;aspect-ratio:auto}
+.grade .tile.sel .abre{outline:4px solid var(--azul);outline-offset:-4px}
+.grade .tile.sel img{opacity:.8}
+.grade .tile button.marca{position:absolute;top:8px;left:8px;width:30px;height:30px;aspect-ratio:auto;border-radius:50%;background:#0f274d99;border:2px solid #fff;color:transparent;font-size:.95rem;display:grid;place-items:center;transform:none}
+.grade .tile.sel button.marca{background:var(--azul);color:#fff}
+.acoesLb{display:flex;flex-wrap:wrap;gap:8px}
+#lightbox .suave{background:#ffffff26;color:#fff}
+#lightbox .suave:hover{background:#ffffff40}

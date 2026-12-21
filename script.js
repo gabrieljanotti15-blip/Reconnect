@@ -69,8 +69,9 @@ function foto(id, largura) {
 }
 let relogio;
 async function passarFotos() {
-  const ids = (await Promise.all(albuns.slice(0, 4).map(a => fotosDe(a.pasta))))
-    .flatMap(l => l.slice(0, 4));
+  const ids = (await Promise.all(albuns.map(a => fotosDe(a.pasta)))).flatMap(l => l.slice(0, 6));
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  ids.splice(14);
   clearInterval(relogio);
   if (!ids.length) return;
   const painel = document.querySelector(".painel");
@@ -111,15 +112,6 @@ function salvarArquivo(blob, nome) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-async function baixarUma(f, botao) {
-  const texto = botao.textContent; botao.textContent = "Baixando…";
-  try {
-    const r = await fetch(arquivo(f));
-    if (!r.ok) throw new Error();
-    salvarArquivo(await r.blob(), f.name);
-  } catch (e) { window.open("https://drive.google.com/uc?export=download&id=" + f.id, "_blank", "noopener"); }
-  botao.textContent = texto;
-}
 let atual = null, fotosAtuais = [], posicao = 0;
 function verFoto(i) {
   posicao = (i + fotosAtuais.length) % fotosAtuais.length;
@@ -127,31 +119,80 @@ function verFoto(i) {
   $("lbImg").src = `https://drive.google.com/thumbnail?id=${f.id}&sz=w1600`;
   $("lbImg").referrerPolicy = "no-referrer";
   $("lbNome").textContent = f.name;
+  atualizarSel();
   if (!$("lightbox").open) $("lightbox").showModal();
 }
-async function baixarTudo() {
-  const botao = $("baixarTudo"), zip = typeof JSZip !== "undefined" ? new JSZip() : null;
-  if (!zip) return window.open($("drive").href, "_blank", "noopener");
-  botao.disabled = true;
-  let falhas = 0;
-  for (const [i, f] of fotosAtuais.entries()) {
-    $("progresso").textContent = `Preparando ${i + 1} de ${fotosAtuais.length}…`;
+const escolhidas = new Set();
+const formato = () => $("formato").value;
+async function preparar(f, fmt) {
+  const r = await fetch(arquivo(f));
+  if (!r.ok) throw new Error();
+  let blob = await r.blob(), nome = f.name, convertida = fmt === "original";
+  if (!convertida) {
     try {
-      const r = await fetch(arquivo(f));
-      if (!r.ok) throw new Error();
-      zip.file(String(i + 1).padStart(3, "0") + "-" + f.name, await r.blob());
-    } catch (e) { falhas++; }
+      const img = await createImageBitmap(blob);
+      const c = document.createElement("canvas");
+      c.width = img.width; c.height = img.height;
+      const ctx = c.getContext("2d");
+      if (fmt !== "png") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); }
+      ctx.drawImage(img, 0, 0); img.close();
+      blob = await new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(), fmt === "png" ? "image/png" : "image/jpeg", 0.92));
+      nome = nome.replace(/\.[^.]+$/, "") + "." + fmt; convertida = true;
+    } catch (e) {}
   }
-  $("progresso").textContent = "Gerando o arquivo…";
-  const blob = await zip.generateAsync({type: "blob", compression: "STORE"});
-  salvarArquivo(blob, atual.nome.replace(/[^\w-]+/g, "_") + ".zip");
-  $("progresso").textContent = falhas ? `Pronto, mas ${falhas} foto(s) não baixaram.` : "Download pronto!";
-  botao.disabled = false;
+  return {blob, nome, convertida};
 }
+async function baixarLista(lista) {
+  if (!lista.length) return;
+  const fmt = formato(), botao = $("baixarTudo");
+  botao.disabled = true; $("lbBaixar").disabled = true;
+  let falhas = 0, mantidas = 0;
+  try {
+    if (lista.length === 1) {
+      $("progresso").textContent = "Preparando a foto…";
+      try {
+        const p = await preparar(lista[0], fmt);
+        salvarArquivo(p.blob, p.nome); if (!p.convertida) mantidas++;
+      } catch (e) { window.open("https://drive.google.com/uc?export=download&id=" + lista[0].id, "_blank", "noopener"); }
+    } else {
+      if (typeof JSZip === "undefined") return window.open($("drive").href, "_blank", "noopener");
+      const zip = new JSZip();
+      for (const [i, f] of lista.entries()) {
+        $("progresso").textContent = `Preparando ${i + 1} de ${lista.length}…`;
+        try {
+          const p = await preparar(f, fmt);
+          if (!p.convertida) mantidas++;
+          zip.file(String(i + 1).padStart(3, "0") + "-" + p.nome, p.blob);
+        } catch (e) { falhas++; }
+      }
+      $("progresso").textContent = "Gerando o arquivo…";
+      salvarArquivo(await zip.generateAsync({type: "blob", compression: "STORE"}), atual.nome.replace(/[^\w-]+/g, "_") + ".zip");
+    }
+    $("progresso").textContent = (falhas ? `${falhas} foto(s) não baixaram. ` : "Download pronto!") + (mantidas ? ` ${mantidas} ficaram no formato original.` : "");
+  } finally { botao.disabled = !escolhidas.size; $("lbBaixar").disabled = false; }
+}
+function atualizarSel() {
+  document.querySelectorAll(".tile").forEach(t => {
+    const on = escolhidas.has(t.dataset.id);
+    t.classList.toggle("sel", on);
+    t.querySelector(".marca").setAttribute("aria-pressed", on);
+  });
+  const n = escolhidas.size;
+  $("contSel").textContent = n + (n === 1 ? " selecionada" : " selecionadas");
+  $("baixarTudo").disabled = !n;
+  $("baixarTudo").textContent = n ? `Baixar (${n})` : "Baixar";
+  $("selTodas").textContent = n === fotosAtuais.length && n ? "Limpar seleção" : "Selecionar todas";
+  const f = fotosAtuais[posicao];
+  if (f) $("lbSel").textContent = escolhidas.has(f.id) ? "✓ Selecionada" : "Selecionar";
+}
+function alternar(id) { escolhidas.has(id) ? escolhidas.delete(id) : escolhidas.add(id); atualizarSel(); }
+let tocando = null;
+function parar() { clearInterval(tocando); tocando = null; $("lbPlay").textContent = "▶ Reproduzir"; }
 async function abrir(a) {
   atual = a; fotosAtuais = [];
   $("titulo").textContent = a.nome;
-  $("grade").hidden = $("baixarTudo").hidden = $("previa").hidden = true;
+  $("grade").hidden = $("barraSel").hidden = $("previa").hidden = true;
+  escolhidas.clear();
   $("grade").replaceChildren(); $("progresso").textContent = "";
   $("drive").href = "https://drive.google.com/drive/folders/" + a.pasta;
   $("partilhar").textContent = "Copiar link";
@@ -165,18 +206,35 @@ async function abrir(a) {
   }
   fotosAtuais = fotos;
   $("grade").replaceChildren(...fotos.map((f, i) => {
-    const b = el("button", ""); b.append(foto(f.id, 400));
-    b.setAttribute("aria-label", "Abrir foto " + (i + 1)); b.onclick = () => verFoto(i);
-    return b;
+    const t = el("div", "", "tile"), ab = el("button", "", "abre"), mk = el("button", "✓", "marca");
+    ab.append(foto(f.id, 400));
+    ab.setAttribute("aria-label", "Abrir foto " + (i + 1)); ab.onclick = () => verFoto(i);
+    mk.setAttribute("aria-label", "Selecionar foto " + (i + 1)); mk.onclick = () => alternar(f.id);
+    t.dataset.id = f.id; t.append(ab, mk);
+    return t;
   }));
-  $("grade").hidden = $("baixarTudo").hidden = false;
-  $("baixarTudo").textContent = `Baixar todas (${fotos.length})`;
+  $("grade").hidden = $("barraSel").hidden = false;
+  atualizarSel();
 }
-$("baixarTudo").onclick = baixarTudo;
-$("lbAnt").onclick = () => verFoto(posicao - 1);
-$("lbProx").onclick = () => verFoto(posicao + 1);
-$("lbBaixar").onclick = () => baixarUma(fotosAtuais[posicao], $("lbBaixar"));
-$("lightbox").onkeydown = e => { if (e.key === "ArrowLeft") verFoto(posicao - 1); if (e.key === "ArrowRight") verFoto(posicao + 1); };
+$("selTodas").onclick = () => {
+  const todas = escolhidas.size === fotosAtuais.length;
+  escolhidas.clear();
+  if (!todas) fotosAtuais.forEach(f => escolhidas.add(f.id));
+  atualizarSel();
+};
+$("baixarTudo").onclick = () => baixarLista(fotosAtuais.filter(f => escolhidas.has(f.id)));
+$("formato").onchange = () => { $("lbBaixar").textContent = formato() === "original" ? "Baixar foto" : "Baixar foto (" + formato().toUpperCase() + ")"; };
+$("lbAnt").onclick = () => { parar(); verFoto(posicao - 1); };
+$("lbProx").onclick = () => { parar(); verFoto(posicao + 1); };
+$("lbBaixar").onclick = () => baixarLista([fotosAtuais[posicao]]);
+$("lbSel").onclick = () => alternar(fotosAtuais[posicao].id);
+$("lbPlay").onclick = () => {
+  if (tocando) return parar();
+  $("lbPlay").textContent = "⏸ Pausar";
+  tocando = setInterval(() => verFoto(posicao + 1), 3000);
+};
+$("lightbox").onclose = parar;
+$("lightbox").onkeydown = e => { if (e.key === "ArrowLeft") { parar(); verFoto(posicao - 1); } if (e.key === "ArrowRight") { parar(); verFoto(posicao + 1); } };
 function sessao(ativa) {
   logado = ativa; $("login").hidden = ativa; $("form").hidden = !ativa; desenhar();
 }
@@ -207,6 +265,10 @@ $("salvarApi").onclick = async () => {
   Object.keys(cache).forEach(k => delete cache[k]);
   Object.keys(listas).forEach(k => delete listas[k]);
   desenhar(); passarFotos();
+  if (albuns.length) {
+    const n = (await listarFotos(albuns[0].pasta)).length;
+    $("msg").textContent = n ? `Chave salva! Encontrei ${n} foto(s) em "${albuns[0].nome}".` : "Chave salva, mas não achei fotos. Confira se a pasta está compartilhada e se a Drive API está ativa.";
+  }
 };
 $("sair").onclick = () => { senhaAdmin = ""; sessao(false); };
 $("publicar").onclick = async () => {

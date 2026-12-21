@@ -36,9 +36,17 @@
 
 <dialog id="visor">
   <div class="topodialog"><h2 id="titulo"></h2><button class="fechar" onclick="visor.close()" aria-label="Fechar">✕</button></div>
+  <div id="barraSel" class="barrasel" hidden>
+    <button class="suave" id="selTodas">Selecionar todas</button>
+    <span id="contSel">0 selecionadas</span>
+    <label class="fmt">Formato
+      <select id="formato"><option value="original">Original</option><option value="png">PNG</option><option value="jpg">JPG</option><option value="jpeg">JPEG</option></select>
+    </label>
+    <button id="baixarTudo" disabled>Baixar</button>
+  </div>
   <div id="grade" class="grade" hidden></div>
   <iframe id="previa" title="Prévia das fotos" hidden></iframe>
-  <div class="botoes"><button id="baixarTudo" hidden>Baixar todas</button><span id="progresso" role="status"></span><a class="botao" id="drive" target="_blank" rel="noopener">Abrir no Drive</a><button class="suave" id="partilhar">Copiar link</button></div>
+  <div class="botoes"><span id="progresso" role="status"></span><a class="botao" id="drive" target="_blank" rel="noopener">Abrir no Drive</a><button class="suave" id="partilhar">Copiar link</button></div>
 </dialog>
 
 <dialog id="lightbox">
@@ -46,7 +54,7 @@
   <button class="nav ant" id="lbAnt" aria-label="Foto anterior">‹</button>
   <img id="lbImg" alt="">
   <button class="nav prox" id="lbProx" aria-label="Próxima foto">›</button>
-  <div class="lbbaixo"><span id="lbNome"></span><button id="lbBaixar">Baixar foto</button></div>
+  <div class="lbbaixo"><span id="lbNome"></span><div class="acoesLb"><button class="suave" id="lbPlay">▶ Reproduzir</button><button class="suave" id="lbSel">Selecionar</button><button id="lbBaixar">Baixar foto</button></div></div>
 </dialog>
 
 <dialog id="admin">
