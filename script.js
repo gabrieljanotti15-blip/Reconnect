@@ -1,6 +1,6 @@
 // COLE AQUI os dados do seu projeto Supabase (nunca use a chave secreta / service_role)
-const SUPABASE_URL = "COLE_A_URL";
-const SUPABASE_CHAVE = "COLE_A_CHAVE_PUBLICA";
+const SUPABASE_URL = "https://sefuzyfihyfmakghmbww.supabase.co";
+const SUPABASE_CHAVE = "sb_publishable_ehIXc66HryE4_NdOZ4tIrg_qQWGKEct";
 
 // E-mail do usuário admin criado no Supabase (fica oculto na tela, só a senha é digitada)
 const ADMIN_EMAIL = "SEU@EMAIL.COM";
