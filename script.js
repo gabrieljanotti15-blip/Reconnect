@@ -3,7 +3,7 @@ const SUPABASE_URL = "https://sefuzyfihyfmakghmbww.supabase.co";
 const SUPABASE_CHAVE = "sb_publishable_ehIXc66HryE4_NdOZ4tIrg_qQWGKEct";
 
 // E-mail do usuário admin criado no Supabase (fica oculto na tela, só a senha é digitada)
-const ADMIN_EMAIL = "SEU@EMAIL.COM";
+const ADMIN_EMAIL = "admin@gmail.com";
 
 const $ = id => document.getElementById(id);
 const db = SUPABASE_URL.startsWith("http") ? supabase.createClient(SUPABASE_URL, SUPABASE_CHAVE) : null;
