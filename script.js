@@ -86,13 +86,97 @@ async function carregar() {
   if (error) return $("aviso").textContent = "Não foi possível carregar. Atualize a página.";
   albuns = data; desenhar(); passarFotos();
 }
-function abrir(a) {
+const listas = {};
+function listarFotos(pasta) {
+  if (!pasta || !GOOGLE_CHAVE) return Promise.resolve([]);
+  return listas[pasta] ||= (async () => {
+    const q = encodeURIComponent(`'${pasta}' in parents and mimeType contains 'image/' and trashed=false`);
+    const tudo = []; let token = "";
+    try {
+      do {
+        const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=200&orderBy=name&fields=nextPageToken,files(id,name)&key=${GOOGLE_CHAVE}${token && "&pageToken=" + token}`);
+        if (!r.ok) break;
+        const d = await r.json();
+        tudo.push(...d.files); token = d.nextPageToken || "";
+      } while (token && tudo.length < 400);
+    } catch (e) {}
+    if (!tudo.length) delete listas[pasta];
+    return tudo;
+  })();
+}
+const arquivo = f => `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media&key=${GOOGLE_CHAVE}`;
+function salvarArquivo(blob, nome) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function baixarUma(f, botao) {
+  const texto = botao.textContent; botao.textContent = "Baixando…";
+  try {
+    const r = await fetch(arquivo(f));
+    if (!r.ok) throw new Error();
+    salvarArquivo(await r.blob(), f.name);
+  } catch (e) { window.open("https://drive.google.com/uc?export=download&id=" + f.id, "_blank", "noopener"); }
+  botao.textContent = texto;
+}
+let atual = null, fotosAtuais = [], posicao = 0;
+function verFoto(i) {
+  posicao = (i + fotosAtuais.length) % fotosAtuais.length;
+  const f = fotosAtuais[posicao];
+  $("lbImg").src = `https://drive.google.com/thumbnail?id=${f.id}&sz=w1600`;
+  $("lbImg").referrerPolicy = "no-referrer";
+  $("lbNome").textContent = f.name;
+  if (!$("lightbox").open) $("lightbox").showModal();
+}
+async function baixarTudo() {
+  const botao = $("baixarTudo"), zip = typeof JSZip !== "undefined" ? new JSZip() : null;
+  if (!zip) return window.open($("drive").href, "_blank", "noopener");
+  botao.disabled = true;
+  let falhas = 0;
+  for (const [i, f] of fotosAtuais.entries()) {
+    $("progresso").textContent = `Preparando ${i + 1} de ${fotosAtuais.length}…`;
+    try {
+      const r = await fetch(arquivo(f));
+      if (!r.ok) throw new Error();
+      zip.file(String(i + 1).padStart(3, "0") + "-" + f.name, await r.blob());
+    } catch (e) { falhas++; }
+  }
+  $("progresso").textContent = "Gerando o arquivo…";
+  const blob = await zip.generateAsync({type: "blob", compression: "STORE"});
+  salvarArquivo(blob, atual.nome.replace(/[^\w-]+/g, "_") + ".zip");
+  $("progresso").textContent = falhas ? `Pronto, mas ${falhas} foto(s) não baixaram.` : "Download pronto!";
+  botao.disabled = false;
+}
+async function abrir(a) {
+  atual = a; fotosAtuais = [];
   $("titulo").textContent = a.nome;
-  $("previa").src = a.pasta ? "https://drive.google.com/embeddedfolderview?id=" + a.pasta + "#grid" : "about:blank";
+  $("grade").hidden = $("baixarTudo").hidden = $("previa").hidden = true;
+  $("grade").replaceChildren(); $("progresso").textContent = "";
   $("drive").href = "https://drive.google.com/drive/folders/" + a.pasta;
   $("partilhar").textContent = "Copiar link";
   $("visor").showModal();
+  const fotos = await listarFotos(a.pasta);
+  if (atual !== a) return;
+  if (!fotos.length) {
+    $("previa").src = a.pasta ? "https://drive.google.com/embeddedfolderview?id=" + a.pasta + "#grid" : "about:blank";
+    $("previa").hidden = false;
+    return;
+  }
+  fotosAtuais = fotos;
+  $("grade").replaceChildren(...fotos.map((f, i) => {
+    const b = el("button", ""); b.append(foto(f.id, 400));
+    b.setAttribute("aria-label", "Abrir foto " + (i + 1)); b.onclick = () => verFoto(i);
+    return b;
+  }));
+  $("grade").hidden = $("baixarTudo").hidden = false;
+  $("baixarTudo").textContent = `Baixar todas (${fotos.length})`;
 }
+$("baixarTudo").onclick = baixarTudo;
+$("lbAnt").onclick = () => verFoto(posicao - 1);
+$("lbProx").onclick = () => verFoto(posicao + 1);
+$("lbBaixar").onclick = () => baixarUma(fotosAtuais[posicao], $("lbBaixar"));
+$("lightbox").onkeydown = e => { if (e.key === "ArrowLeft") verFoto(posicao - 1); if (e.key === "ArrowRight") verFoto(posicao + 1); };
 function sessao(ativa) {
   logado = ativa; $("login").hidden = ativa; $("form").hidden = !ativa; desenhar();
 }
@@ -121,6 +205,7 @@ $("salvarApi").onclick = async () => {
   if (error) return;
   GOOGLE_CHAVE = valor;
   Object.keys(cache).forEach(k => delete cache[k]);
+  Object.keys(listas).forEach(k => delete listas[k]);
   desenhar(); passarFotos();
 };
 $("sair").onclick = () => { senhaAdmin = ""; sessao(false); };

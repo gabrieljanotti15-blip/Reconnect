@@ -36,8 +36,17 @@
 
 <dialog id="visor">
   <div class="topodialog"><h2 id="titulo"></h2><button class="fechar" onclick="visor.close()" aria-label="Fechar">✕</button></div>
-  <iframe id="previa" title="Prévia das fotos"></iframe>
-  <div class="botoes"><a class="botao" id="drive" target="_blank" rel="noopener">Abrir no Drive</a><button class="suave" id="partilhar">Copiar link</button></div>
+  <div id="grade" class="grade" hidden></div>
+  <iframe id="previa" title="Prévia das fotos" hidden></iframe>
+  <div class="botoes"><button id="baixarTudo" hidden>Baixar todas</button><span id="progresso" role="status"></span><a class="botao" id="drive" target="_blank" rel="noopener">Abrir no Drive</a><button class="suave" id="partilhar">Copiar link</button></div>
+</dialog>
+
+<dialog id="lightbox">
+  <button class="fechar" onclick="lightbox.close()" aria-label="Fechar">✕</button>
+  <button class="nav ant" id="lbAnt" aria-label="Foto anterior">‹</button>
+  <img id="lbImg" alt="">
+  <button class="nav prox" id="lbProx" aria-label="Próxima foto">›</button>
+  <div class="lbbaixo"><span id="lbNome"></span><button id="lbBaixar">Baixar foto</button></div>
 </dialog>
 
 <dialog id="admin">
@@ -79,6 +88,7 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="script.js"></script>
 </body>
 </html>
