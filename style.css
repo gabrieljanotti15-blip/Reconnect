@@ -1,0 +1,60 @@
+:root{--navy:#0f274d;--azul:#2f6fed;--fundo:#f4f7fc;--ceu:#dce8ff}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--fundo);color:var(--navy);font:17px/1.55 "DM Sans",system-ui,sans-serif}
+h1,h2,.marca{font-family:"Bricolage Grotesque",system-ui,sans-serif;line-height:1.05;letter-spacing:-.02em}
+.area{max-width:1120px;margin:auto;padding:0 20px}
+nav{position:sticky;top:0;z-index:3;background:#f4f7fcee;backdrop-filter:blur(8px)}
+nav .area{display:flex;align-items:center;gap:12px;height:84px}
+nav img{height:68px}
+.marca{font-size:1.25rem;margin-right:auto}
+button,.botao{font:600 1rem "DM Sans",sans-serif;border:0;border-radius:12px;padding:12px 20px;background:var(--navy);color:#fff;cursor:pointer;text-decoration:none;display:inline-block;transition:transform .2s,background .2s}
+button:hover,.botao:hover{background:var(--azul);transform:translateY(-2px)}
+.topo{display:grid;grid-template-columns:1.3fr 1fr;gap:40px;align-items:center;padding-top:56px;padding-bottom:64px}
+h1{font-size:clamp(2.8rem,8vw,5.6rem);margin:0 0 20px}
+.painel{height:380px;border-radius:200px 200px 24px 24px;background:linear-gradient(170deg,var(--azul),var(--navy));position:relative;overflow:hidden}
+.painel i{position:absolute;top:-40px;width:22px;height:22px;border-radius:0 50% 50% 50%;background:var(--ceu);rotate:45deg;animation:cair 4s ease-in infinite}
+@keyframes cair{to{translate:0 440px}}
+.albuns{padding-top:24px;padding-bottom:80px;scroll-margin-top:90px}
+.cab{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:end}
+h2{font-size:2.2rem;margin:0}
+input{font:inherit;padding:12px 16px;border:2px solid var(--ceu);border-radius:12px;background:#fff;color:var(--navy);width:100%}
+#busca{max-width:300px}
+#lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;margin-top:24px}
+#lista article{background:#fff;border-radius:20px;overflow:hidden;animation:surgir .6s both;transition:translate .25s,box-shadow .25s}
+#lista article:hover{translate:0 -8px;box-shadow:0 18px 36px #0f274d26}
+.capa{display:block;width:100%;height:150px;border-radius:0;background:linear-gradient(135deg,var(--ceu),#9dbcfa);color:var(--navy);font:800 4rem "Bricolage Grotesque",sans-serif}
+.capa:hover{background:linear-gradient(135deg,#9dbcfa,var(--ceu))}
+.info{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;font-weight:600;overflow-wrap:anywhere}
+@keyframes surgir{from{opacity:0;transform:translateY(30px)}}
+dialog{border:0;border-radius:20px;padding:22px;width:min(94vw,900px);color:var(--navy)}
+dialog[open]{animation:surgir .35s}
+dialog::backdrop{background:#0f274dcc}
+dialog input{margin:6px 0}
+iframe{width:100%;height:60vh;border:0;margin:12px 0}
+footer{background:var(--navy);color:#fff;padding:32px 0}
+footer button{background:none;text-decoration:underline;padding:0;margin-left:16px}
+@media(max-width:720px){.topo{grid-template-columns:1fr;padding-top:24px}.painel{height:200px}nav img{height:56px}nav .botao{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.painel i{display:none}}
+.painel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1s,transform 6s linear}
+.painel img.ativa{opacity:1;transform:scale(1.1)}
+.painel p{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center;color:#fff}
+.capa{position:relative;overflow:hidden}
+.capa img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+@media(max-width:720px){.topo .painel{height:280px}}
+@media(prefers-reduced-motion:reduce){.painel img.ativa{transform:none}}
+
+/* Layout novo */
+.topo{background:radial-gradient(circle at 15% 0,#24508f,var(--navy) 65%);color:#fff;border-radius:32px;padding:56px;margin:8px 0 56px;box-shadow:0 30px 60px #0f274d33}
+.topo h1{font-size:clamp(2.6rem,6vw,4.8rem)}
+.topo .botao{background:#fff;color:var(--navy)}
+.topo .painel{height:420px;border-radius:24px;border:8px solid #fff;rotate:2deg;box-shadow:0 24px 40px #0006;transition:rotate .4s}
+.topo .painel:hover{rotate:0deg}
+.capa{height:220px}
+.capa img{transition:scale .5s}
+article:hover .capa img{scale:1.08}
+#lista article{border:1px solid var(--ceu);border-radius:24px}
+#busca{border-radius:99px}
+#admin{width:min(92vw,380px);text-align:center}
+#admin input,#admin button{width:100%;margin:6px 0}
+@media(max-width:720px){.topo{padding:28px 20px;border-radius:24px}.topo .painel{height:300px}}

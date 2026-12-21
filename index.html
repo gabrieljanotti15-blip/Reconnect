@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reconnect | Jovens Manancial</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="area"><img src="logo.png" alt="Logo Reconnect"><span class="marca">Reconnect</span><a class="botao" href="#albuns">Ver fotos</a></div></nav>
+<header class="area"><div class="topo">
+  <div><h1>Reviva os nossos momentos</h1><p>As fotos dos encontros dos Jovens Manancial, num só lugar.</p><a class="botao" href="#albuns">Explorar álbuns</a></div>
+  <div class="painel" aria-hidden="true"><p>As fotos dos álbuns vão passar aqui.</p></div>
+</div></header>
+<main class="area albuns" id="albuns">
+  <div class="cab"><h2>Álbuns</h2><input id="busca" type="search" placeholder="Buscar álbum" aria-label="Buscar álbum"></div>
+  <p id="aviso" role="status">Carregando…</p>
+  <div id="lista"></div>
+</main>
+<footer><div class="area">Reconnect · Jovens Manancial <button id="abrirAdmin">Área da liderança</button></div></footer>
+
+<dialog id="visor">
+  <h2 id="titulo"></h2>
+  <iframe id="previa" title="Prévia das fotos"></iframe>
+  <a class="botao" id="drive" target="_blank" rel="noopener">Abrir no Drive</a>
+  <button id="partilhar">Copiar link</button>
+  <button onclick="visor.close()">Fechar</button>
+</dialog>
+<dialog id="admin">
+  <h2>Liderança</h2>
+  <div id="login"><input id="senha" type="password" placeholder="Senha" aria-label="Senha"><button id="entrar">Entrar</button></div>
+  <div id="form" hidden><input id="nome" placeholder="Nome do álbum" maxlength="60"><input id="link" placeholder="Link da pasta do Drive"><button id="publicar">Publicar álbum</button> <button id="sair">Sair</button></div>
+  <p id="msg" role="status"></p>
+  <button onclick="admin.close()">Fechar</button>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
