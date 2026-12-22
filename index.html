@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reconnect | Jovens Manancial</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="logo.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -64,12 +65,25 @@
   <div class="lbbaixo"><span id="flyerTitulo"></span><a class="botao" id="flyerInsc" target="_blank" rel="noopener noreferrer" hidden>Inscreva-se</a></div>
 </dialog>
 
+<dialog id="carregando" aria-live="polite">
+  <div class="gota-carga" aria-hidden="true"></div>
+  <h2 id="cgTitulo">Preparando seu download</h2>
+  <p id="cgTexto"></p>
+  <div class="trilho"><div class="barra" id="cgBarra"></div></div>
+  <p class="dica" id="cgDica">Não feche esta página.</p>
+  <div class="botoes centro">
+    <button class="suave" id="cgCancelar">Cancelar</button>
+    <a class="botao" id="cgDrive" target="_blank" rel="noopener noreferrer" hidden>Abrir no Drive</a>
+    <button id="cgFechar" hidden>Fechar</button>
+  </div>
+</dialog>
+
 <dialog id="lightbox">
   <button class="fechar" onclick="lightbox.close()" aria-label="Fechar">✕</button>
   <button class="nav ant" id="lbAnt" aria-label="Foto anterior">‹</button>
   <img id="lbImg" alt="">
   <button class="nav prox" id="lbProx" aria-label="Próxima foto">›</button>
-  <div class="lbbaixo"><span id="lbNome"></span><div class="acoesLb"><button class="suave" id="lbPlay">▶ Reproduzir</button><button class="suave" id="lbSel">Selecionar</button><button id="lbBaixar">Baixar foto</button></div></div>
+  <div class="lbbaixo"><span id="lbNome"></span><div class="acoesLb"><select id="formatoLb" aria-label="Formato da foto"><option value="original">Original</option><option value="png">PNG</option><option value="jpg">JPG</option><option value="jpeg">JPEG</option></select><button class="suave" id="lbPlay">▶ Reproduzir</button><button class="suave" id="lbSel">Selecionar</button><button id="lbBaixar">Baixar foto</button></div></div>
 </dialog>
 
 <dialog id="admin">

@@ -153,52 +153,98 @@ function verFoto(i) {
 }
 const escolhidas = new Set();
 const formato = () => $("formato").value;
-async function preparar(f, fmt) {
-  const r = await fetch(arquivo(f));
-  if (!r.ok) throw new Error();
-  let blob = await r.blob(), nome = f.name, convertida = fmt === "original";
+const cg = {
+  abrir(titulo) {
+    $("cgTitulo").textContent = titulo; $("cgTexto").textContent = "";
+    $("cgDica").textContent = "Não feche esta página."; $("cgBarra").style.width = "0";
+    $("cgBarra").classList.remove("indeterminada"); $("carregando").className = "";
+    $("cgCancelar").hidden = false; $("cgFechar").hidden = $("cgDrive").hidden = true;
+    $("cgDrive").href = $("drive").href;
+    if (!$("carregando").open) $("carregando").showModal();
+  },
+  texto(t) { $("cgTexto").textContent = t; },
+  prog(p) { $("cgBarra").classList.remove("indeterminada"); $("cgBarra").style.width = Math.round(p * 100) + "%"; },
+  indet() { $("cgBarra").classList.add("indeterminada"); },
+  fim(titulo, texto, estado) {
+    $("cgTitulo").textContent = titulo; $("cgTexto").textContent = texto; $("cgDica").textContent = "";
+    $("cgBarra").classList.remove("indeterminada"); $("cgBarra").style.width = estado === "erro" ? "0" : "100%";
+    $("carregando").className = estado;
+    $("cgCancelar").hidden = true; $("cgFechar").hidden = false; $("cgDrive").hidden = estado !== "erro";
+    if (estado === "ok") setTimeout(() => { if ($("carregando").classList.contains("ok")) $("carregando").close(); }, 2500);
+  }
+};
+let controle = null;
+const abortou = () => new DOMException("Cancelado", "AbortError");
+async function buscarFoto(f, sinal) {
+  let motivoErro = "";
+  try {
+    const r = await fetch(arquivo(f), {signal: sinal});
+    if (r.ok) return {blob: await r.blob(), reduzida: false};
+    motivoErro = "erro " + r.status;
+  } catch (e) { if (e.name === "AbortError") throw e; motivoErro = "o navegador bloqueou o acesso"; }
+  try {
+    const r = await fetch(`https://lh3.googleusercontent.com/d/${f.id}=w4000`, {signal: sinal});
+    if (r.ok) return {blob: await r.blob(), reduzida: true};
+  } catch (e) { if (e.name === "AbortError") throw e; }
+  throw new Error(motivoErro);
+}
+async function preparar(f, fmt, sinal, aoConverter) {
+  const {blob: original, reduzida} = await buscarFoto(f, sinal);
+  let blob = original, nome = f.name, convertida = fmt === "original", falhaConv = false;
   if (!convertida) {
+    aoConverter();
     try {
-      const img = await createImageBitmap(blob);
+      const img = await createImageBitmap(original);
       const c = document.createElement("canvas");
       c.width = img.width; c.height = img.height;
       const ctx = c.getContext("2d");
       if (fmt !== "png") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); }
       ctx.drawImage(img, 0, 0); img.close();
-      blob = await new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(), fmt === "png" ? "image/png" : "image/jpeg", 0.92));
+      blob = await new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(new Error("falha")), fmt === "png" ? "image/png" : "image/jpeg", 0.92));
       nome = nome.replace(/\.[^.]+$/, "") + "." + fmt; convertida = true;
-    } catch (e) {}
+    } catch (e) { falhaConv = true; }
   }
-  return {blob, nome, convertida};
+  return {blob, nome, reduzida, falhaConv};
 }
 async function baixarLista(lista) {
   if (!lista.length) return;
-  const fmt = formato(), botao = $("baixarTudo");
-  botao.disabled = true; $("lbBaixar").disabled = true;
-  let falhas = 0, mantidas = 0;
+  const fmt = formato(), ext = fmt.toUpperCase(), n = lista.length;
+  controle = new AbortController();
+  const sinal = controle.signal;
+  cg.abrir(n === 1 ? "Preparando sua foto" : `Preparando ${n} fotos`);
+  $("baixarTudo").disabled = $("lbBaixar").disabled = true;
+  let falhas = 0, mantidas = 0, reduzidas = 0, erro = "";
   try {
-    if (lista.length === 1) {
-      $("progresso").textContent = "Preparando a foto…";
+    const zip = n > 1 && typeof JSZip !== "undefined" ? new JSZip() : null;
+    if (n > 1 && !zip) throw new Error("o gerador de ZIP não carregou. Atualize a página");
+    for (const [i, f] of lista.entries()) {
+      if (sinal.aborted) throw abortou();
+      cg.texto(n === 1 ? "Baixando a foto…" : `Foto ${i + 1} de ${n}: baixando…`);
+      n === 1 ? cg.indet() : cg.prog(0.9 * i / n);
       try {
-        const p = await preparar(lista[0], fmt);
-        salvarArquivo(p.blob, p.nome); if (!p.convertida) mantidas++;
-      } catch (e) { window.open("https://drive.google.com/uc?export=download&id=" + lista[0].id, "_blank", "noopener"); }
-    } else {
-      if (typeof JSZip === "undefined") return window.open($("drive").href, "_blank", "noopener");
-      const zip = new JSZip();
-      for (const [i, f] of lista.entries()) {
-        $("progresso").textContent = `Preparando ${i + 1} de ${lista.length}…`;
-        try {
-          const p = await preparar(f, fmt);
-          if (!p.convertida) mantidas++;
-          zip.file(String(i + 1).padStart(3, "0") + "-" + p.nome, p.blob);
-        } catch (e) { falhas++; }
-      }
-      $("progresso").textContent = "Gerando o arquivo…";
-      salvarArquivo(await zip.generateAsync({type: "blob", compression: "STORE"}), atual.nome.replace(/[^\w-]+/g, "_") + ".zip");
+        const p = await preparar(f, fmt, sinal, () => cg.texto(n === 1 ? `Convertendo para ${ext}…` : `Foto ${i + 1} de ${n}: convertendo para ${ext}…`));
+        if (sinal.aborted) throw abortou();
+        if (p.falhaConv) mantidas++;
+        if (p.reduzida) reduzidas++;
+        zip ? zip.file(String(i + 1).padStart(3, "0") + "-" + p.nome, p.blob) : salvarArquivo(p.blob, p.nome);
+      } catch (e) { if (e.name === "AbortError") throw e; falhas++; erro = e.message; }
     }
-    $("progresso").textContent = (falhas ? `${falhas} foto(s) não baixaram. ` : "Download pronto!") + (mantidas ? ` ${mantidas} ficaram no formato original.` : "");
-  } finally { botao.disabled = !escolhidas.size; $("lbBaixar").disabled = false; }
+    if (falhas === n) return cg.fim("Não foi possível baixar", `O Google recusou o download (${erro}). Se você é da liderança, confira a chave e a Drive API em Ajustes.`, "erro");
+    if (zip) {
+      cg.texto("Montando o arquivo ZIP…");
+      const blob = await zip.generateAsync({type: "blob", compression: "STORE"}, m => cg.prog(0.9 + 0.1 * m.percent / 100));
+      salvarArquivo(blob, atual.nome.replace(/[^\w-]+/g, "_") + ".zip");
+    }
+    const avisos = [];
+    if (falhas) avisos.push(`${falhas} foto(s) não baixaram.`);
+    if (mantidas) avisos.push(`${mantidas} não puderam ser convertidas e vieram no formato original.`);
+    if (reduzidas) avisos.push(`${reduzidas} vieram em tamanho reduzido.`);
+    cg.fim(avisos.length ? "Pronto, com avisos" : "Pronto!", avisos.join(" ") || (n === 1 ? "A foto foi salva no seu aparelho." : "O ZIP foi salvo no seu aparelho."), avisos.length ? "erro" : "ok");
+    if (avisos.length) $("cgDrive").hidden = true;
+  } catch (e) {
+    if (e.name === "AbortError") $("carregando").close();
+    else cg.fim("Não foi possível baixar", e.message[0].toUpperCase() + e.message.slice(1) + ".", "erro");
+  } finally { $("baixarTudo").disabled = !escolhidas.size; $("lbBaixar").disabled = false; controle = null; }
 }
 function atualizarSel() {
   document.querySelectorAll(".tile").forEach(t => {
@@ -261,7 +307,15 @@ $("selTodas").onclick = () => {
   atualizarSel();
 };
 $("baixarTudo").onclick = () => baixarLista(fotosAtuais.filter(f => escolhidas.has(f.id)));
-$("formato").onchange = () => { $("lbBaixar").textContent = formato() === "original" ? "Baixar foto" : "Baixar foto (" + formato().toUpperCase() + ")"; };
+const sincFormato = origem => {
+  $("formato").value = $("formatoLb").value = origem.value;
+  $("lbBaixar").textContent = formato() === "original" ? "Baixar foto" : "Baixar foto (" + formato().toUpperCase() + ")";
+};
+$("formato").onchange = () => sincFormato($("formato"));
+$("formatoLb").onchange = () => sincFormato($("formatoLb"));
+$("cgCancelar").onclick = () => controle && controle.abort();
+$("cgFechar").onclick = () => $("carregando").close();
+$("carregando").oncancel = e => { e.preventDefault(); controle ? controle.abort() : $("carregando").close(); };
 $("lbAnt").onclick = () => { parar(); verFoto(posicao - 1); };
 $("lbProx").onclick = () => { parar(); verFoto(posicao + 1); };
 $("lbBaixar").onclick = () => baixarLista([fotosAtuais[posicao]]);
