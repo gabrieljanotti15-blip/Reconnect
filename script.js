@@ -188,21 +188,31 @@ async function buscarFoto(f, sinal) {
   } catch (e) { if (e.name === "AbortError") throw e; }
   throw new Error(motivoErro);
 }
+async function converter(origem, tipo) {
+  const img = await createImageBitmap(origem);
+  const c = document.createElement("canvas");
+  c.width = img.width; c.height = img.height;
+  const ctx = c.getContext("2d");
+  if (tipo !== "image/png") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); }
+  ctx.drawImage(img, 0, 0); img.close();
+  return new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(new Error("falha")), tipo, 0.92));
+}
 async function preparar(f, fmt, sinal, aoConverter) {
-  const {blob: original, reduzida} = await buscarFoto(f, sinal);
+  let {blob: original, reduzida} = await buscarFoto(f, sinal);
   let blob = original, nome = f.name, convertida = fmt === "original", falhaConv = false;
   if (!convertida) {
     aoConverter();
+    const tipo = fmt === "png" ? "image/png" : "image/jpeg";
     try {
-      const img = await createImageBitmap(original);
-      const c = document.createElement("canvas");
-      c.width = img.width; c.height = img.height;
-      const ctx = c.getContext("2d");
-      if (fmt !== "png") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); }
-      ctx.drawImage(img, 0, 0); img.close();
-      blob = await new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(new Error("falha")), fmt === "png" ? "image/png" : "image/jpeg", 0.92));
+      try { blob = await converter(original, tipo); }
+      catch (e) {
+        // HEIC, TIFF ou foto grande demais: o Drive entrega uma versão que o navegador abre
+        const r = await fetch(`https://lh3.googleusercontent.com/d/${f.id}=s4000`, {signal: sinal});
+        if (!r.ok) throw e;
+        blob = await converter(await r.blob(), tipo); reduzida = true;
+      }
       nome = nome.replace(/\.[^.]+$/, "") + "." + fmt; convertida = true;
-    } catch (e) { falhaConv = true; }
+    } catch (e) { if (e.name === "AbortError") throw e; falhaConv = true; }
   }
   return {blob, nome, reduzida, falhaConv};
 }
