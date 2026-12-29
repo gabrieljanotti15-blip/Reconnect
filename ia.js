@@ -8,11 +8,18 @@ function entender(frase, nomes) {
   const palavras = x => " " + (semAcento(x).match(/[a-z0-9]+/g) || []).join(" ") + " ";
   const frasePalavras = palavras(t);
   let album = [...nomes].sort((a, b) => b.length - a.length).find(n => frasePalavras.includes(palavras(n))) || "";
-  let duvida = false;
+  let candidatos = [];
   if (!album) {
-    const parciais = nomes.filter(n => palavras(n).split(" ").some(w => w.length > 3 && !/^(\d+|foto|fotos|album|melhores|todas|evento|eventos)$/.test(w) && frasePalavras.includes(" " + w + " ")));
-    if (parciais.length === 1) album = parciais[0];
-    duvida = parciais.length > 1;
+    const pontos = nomes.map(nome => {
+      const comuns = palavras(nome).trim().split(" ").filter(w => !/^(foto|fotos|album|melhores|todas|todos|evento|eventos|de|do|da)$/.test(w) && frasePalavras.includes(" " + w + " "));
+      return {nome, comuns, nota: comuns.some(w => w.length > 3 && !/^\d+$/.test(w)) ? comuns.length : 0};
+    });
+    const max = Math.max(0, ...pontos.map(x => x.nota)), primeiros = max ? pontos.filter(x => x.nota === max) : [];
+    if (primeiros.length === 1) {
+      album = primeiros[0].nome;
+      // tira o nome da frase para o "1" de "dia 1" não virar quantidade
+      for (const w of primeiros[0].comuns) t = t.replace(new RegExp("\\b" + w + "\\b"), " ");
+    } else candidatos = primeiros.map(x => x.nome);
   } else t = frasePalavras.replace(palavras(album), " ");
   const formato = (t.match(/\b(png|jpg|jpeg|original)\b/) || [""])[0];
   const n = +(t.match(/\b\d{1,3}\b/) || [0])[0];
@@ -29,7 +36,7 @@ function entender(frase, nomes) {
     album ? (tem(/\b(quando|onde|que horas|quanto|como)\b/) ? "fora" : "abrir") :
     tem(/\balbu/) ? "albuns" :
     tem(/\b(oi|ola|ajuda|o que voce|como funciona)\b/) ? "ajuda" : "fora";
-  return {acao, album, n, baixar, formato, duvida, todas: tem(/\btod/)};
+  return {acao, album, n, baixar, formato, candidatos, duvida: candidatos.length > 0, todosAlbuns: /\btod\w*( os| as)? albu/.test(t), todas: tem(/\btod/)};
 }
 
 // nitidez (variação do laplaciano) e exposição, a partir dos pixels em RGBA
@@ -92,8 +99,13 @@ async function abrirAlbum(a) {
   }
   return fotosAtuais.length > 0;
 }
-async function melhores(n, baixarDepois) {
-  const fotos = fotosAtuais, album = atual;
+async function fotosDeTodos() {
+  const porAlbum = await Promise.all(albuns.map(a => listarFotos(a.pasta)));
+  // shortcut: até 30 fotos espalhadas por álbum para não travar o celular; aumente se ficar rápido
+  return porAlbum.flatMap(l => l.filter((_, i) => i % Math.ceil(l.length / 30) === 0));
+}
+async function melhores(n, baixarDepois, deTodos) {
+  const fotos = deTodos || fotosAtuais, album = atual;
   if (!$("ia").open) $("ia").showModal();
   const aviso = dizer("Preparando a análise…");
   try { await carregarModelos(); } catch { aviso.textContent = "Não consegui carregar a IA. Confira a internet e tente de novo."; return; }
@@ -109,11 +121,18 @@ async function melhores(n, baixarDepois) {
     if (top.length === (n || 10)) break;
     if (!top.some(o => parecidas(o.digital, f.digital))) top.push(f);
   }
+  if (deTodos) {
+    // mostra as escolhidas como um álbum temporário, sem pasta no Drive
+    listas["ia-melhores"] = Promise.resolve(top.map(t => fotos.find(f => f.id === t.id)));
+    $("ia").close(); $("visor").close();
+    await abrir({nome: "Melhores de todos os albuns", pasta: "ia-melhores"});
+    $("drive").hidden = $("partilhar").hidden = true;
+  }
   escolhidas.clear(); top.forEach(f => escolhidas.add(f.id)); atualizarSel();
   const fim = `Selecionei ${top.length} foto(s) com mais sorrisos, nitidez e boa luz.` + (falhas ? ` ${falhas} não abriram.` : "");
   aviso.textContent = fim; $("progresso").textContent = fim;
   $("ia").close();
-  if (baixarDepois) baixarLista(fotos.filter(f => escolhidas.has(f.id)));
+  if (baixarDepois) baixarLista(fotosAtuais.filter(f => escolhidas.has(f.id)));
 }
 async function pedir(frase) {
   frase = frase.trim();
@@ -124,14 +143,26 @@ async function pedir(frase) {
     const nomes = albuns.map(a => a.nome);
     let p = entender(frase, nomes), pedido = frase;
     // resposta à pergunta "de qual álbum?"
-    if (pendente && p.acao === "abrir") { pedido = pendente + " " + frase; p = entender(pedido, nomes); }
+    if (pendente && ["abrir", "fora", "albuns"].includes(p.acao)) {
+      const junto = pendente + " " + (/^tod[oa]s$/i.test(frase) ? "todos os albuns" : frase), q = entender(junto, nomes);
+      if (q.album || q.duvida || q.todosAlbuns) { p = q; pedido = junto; }
+    }
     pendente = "";
+    if (p.todosAlbuns && p.acao === "melhores") {
+      const aviso = dizer("Juntando as fotos de todos os álbuns…");
+      const todas = await fotosDeTodos();
+      aviso.remove();
+      if (!todas.length) return dizer("Não consegui listar as fotos agora.");
+      return await melhores(p.n, p.baixar, todas);
+    }
+    if (p.todosAlbuns && p.acao === "baixar") return dizer('São fotos demais para baixar de uma vez. Peça "escolha as melhores de todos os álbuns e baixe" ou diga um álbum.');
     // a IA responde primeiro; as regras acima ficam de reserva se ela não estiver disponível
-    const r = await perguntarIa(pedido);
-    if (r?.acao === "responder" && r.resposta) return dizer(String(r.resposta));
+    const r = p.acao === "melhores" && p.album ? null : await perguntarIa(pedido);
+    if (r?.acao === "responder" && r.resposta && p.acao !== "melhores") return dizer(String(r.resposta));
     if (["melhores", "todas", "limpar", "baixar", "apresentar", "abrir"].includes(r?.acao)) {
       const citado = nomes.includes(r.album) ? r.album : "";
-      p = {...p, acao: r.acao, album: citado || p.album, duvida: p.duvida && !citado,
+      // "escolha e baixe" continua sendo escolher, mesmo que a IA responda só "baixar"
+      p = {...p, acao: p.acao === "melhores" ? p.acao : r.acao, album: citado || p.album, duvida: p.duvida && !citado,
         n: Math.min(Math.max(parseInt(r.n) || 0, 0), 100) || p.n, formato: ["png", "jpg"].includes(r.formato) ? r.formato : p.formato};
     }
     if (p.acao === "fora") return dizer("Só ajudo com o site Reconnect: álbuns, fotos, downloads e eventos.");
@@ -145,7 +176,7 @@ async function pedir(frase) {
       return dizer("Para se inscrever, use o botão Inscreva-se na área de eventos.");
     }
     const a = albuns.find(x => x.nome === p.album) || (!p.duvida && (($("visor").open && atual) || (albuns.length === 1 && albuns[0])));
-    if (!a) { pendente = pedido; return dizer(nomes.length ? "De qual álbum? " + nomes.join(", ") : "Ainda não há álbuns."); }
+    if (!a) { pendente = pedido; return dizer(nomes.length ? "De qual álbum? " + (p.duvida ? p.candidatos : nomes).join(", ") + (p.acao === "melhores" ? ". Ou diga \"todos\"." : "") : "Ainda não há álbuns."); }
     if (!await abrirAlbum(a)) { $("ia").showModal(); return dizer("Não consegui listar as fotos desse álbum agora."); }
     if (p.formato) { $("formato").value = p.formato; sincFormato($("formato")); }
     if (p.acao === "melhores") return await melhores(p.n, p.baixar);
@@ -161,6 +192,7 @@ async function pedir(frase) {
   } finally { ocupada = false; }
 }
 
+$("visor").addEventListener("close", () => $("drive").hidden = $("partilhar").hidden = false);
 $("abrirIa").onclick = $("iaNoAlbum").onclick = () => $("ia").showModal();
 $("ia").onclose = () => { if (ocupada && !$("visor").open) parada = true; };
 $("iaFechar").onclick = () => { parada = true; $("ia").close(); };
