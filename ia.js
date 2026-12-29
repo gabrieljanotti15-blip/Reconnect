@@ -1,0 +1,162 @@
+// Assistente do site: entende pedidos sobre o Reconnect. Tudo roda no aparelho; nenhuma foto vai para uma IA externa.
+const FACEAPI = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@" + "1.7.15";
+const semAcento = t => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+function entender(frase, nomes) {
+  let t = semAcento(frase);
+  // o nome mais comprido primeiro, para "Retiro 2026" não virar "Retiro"
+  const album = [...nomes].sort((a, b) => b.length - a.length).find(n => t.includes(semAcento(n))) || "";
+  if (album) t = t.replace(semAcento(album), " ");
+  const n = +(t.match(/\b\d{1,3}\b/) || [0])[0];
+  const tem = r => r.test(t);
+  const baixar = tem(/\b(baix|download|salva)/);
+  const acao =
+    tem(/\b(melhor|escolh|bonit|sorri|top\b)/) ? "melhores" :
+    tem(/\b(limp|desmarc)/) ? "limpar" :
+    baixar ? "baixar" :
+    tem(/\b(apresenta|slide|reproduz|pass[ae])/) ? "apresentar" :
+    tem(/\b(selecion|marc)/) && tem(/\btod/) ? "todas" :
+    tem(/\b(evento|inscri|inscrev|agenda)/) ? "eventos" :
+    album ? "abrir" :
+    tem(/\balbu/) ? "albuns" :
+    tem(/\b(oi|ola|ajuda|o que voce|como funciona)\b/) ? "ajuda" : "fora";
+  return {acao, album, n, baixar, todas: tem(/\btod/)};
+}
+
+// nitidez (variação do laplaciano) e exposição, a partir dos pixels em RGBA
+function qualidade(px, w, h) {
+  const g = new Float32Array(w * h);
+  let luz = 0;
+  for (let i = 0; i < g.length; i++) luz += g[i] = .299 * px[i * 4] + .587 * px[i * 4 + 1] + .114 * px[i * 4 + 2];
+  let s = 0, q = 0, n = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x, l = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w];
+    s += l; q += l * l; n++;
+  }
+  return {nitidez: Math.min(1, (q / n - (s / n) ** 2) / 500), luz: 1 - Math.abs(luz / g.length - 128) / 128};
+}
+// impressão digital 8x8 para não escolher fotos quase iguais
+function digital(img) {
+  const c = document.createElement("canvas"); c.width = c.height = 8;
+  const x = c.getContext("2d"); x.drawImage(img, 0, 0, 8, 8);
+  const d = x.getImageData(0, 0, 8, 8).data, v = [];
+  for (let i = 0; i < 256; i += 4) v.push(d[i] + d[i + 1] + d[i + 2]);
+  const media = v.reduce((a, b) => a + b) / 64;
+  return v.map(a => a > media);
+}
+const parecidas = (a, b) => a.filter((v, i) => v !== b[i]).length < 6;
+
+let modelos = null;
+function carregarModelos() {
+  return modelos ||= new Promise((ok, no) => {
+    const s = document.createElement("script");
+    s.src = FACEAPI + "/dist/face-api.js"; s.onload = ok; s.onerror = no;
+    document.head.append(s);
+  }).then(() => Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(FACEAPI + "/model"), faceapi.nets.faceExpressionNet.loadFromUri(FACEAPI + "/model")]))
+    .catch(e => { modelos = null; throw e; });
+}
+const notas = {};
+async function avaliar(f) {
+  if (notas[f.id]) return notas[f.id];
+  const r = await fetch(`https://lh3.googleusercontent.com/d/${f.id}=w800`, {referrerPolicy: "no-referrer", signal: AbortSignal.timeout(20000)});
+  if (!r.ok) throw new Error("foto " + r.status);
+  const bm = await createImageBitmap(await r.blob());
+  const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height;
+  const x = c.getContext("2d", {willReadFrequently: true}); x.drawImage(bm, 0, 0); bm.close();
+  const {nitidez, luz} = qualidade(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+  const rostos = await faceapi.detectAllFaces(c, new faceapi.TinyFaceDetectorOptions({inputSize: 608, scoreThreshold: .4})).withFaceExpressions();
+  const sorriso = rostos.length ? rostos.reduce((a, b) => a + b.expressions.happy, 0) / rostos.length : 0;
+  return notas[f.id] = {id: f.id, nota: 2 * sorriso + Math.min(rostos.length, 6) / 6 + nitidez + luz, digital: digital(c)};
+}
+
+let ocupada = false, parada = false, pendente = "";
+function dizer(texto, quem = "bot") {
+  const p = el("p", texto, "fala " + quem);
+  $("iaConversa").append(p); p.scrollIntoView({block: "nearest"});
+  return p;
+}
+async function abrirAlbum(a) {
+  if (!($("visor").open && atual === a && fotosAtuais.length)) {
+    $("ia").close();
+    if ($("visor").open) $("visor").close();
+    await abrir(a);
+  }
+  return fotosAtuais.length > 0;
+}
+async function melhores(n, baixarDepois) {
+  const fotos = fotosAtuais, album = atual;
+  if (!$("ia").open) $("ia").showModal();
+  const aviso = dizer("Preparando a análise…");
+  try { await carregarModelos(); } catch { aviso.textContent = "Não consegui carregar a IA. Confira a internet e tente de novo."; return; }
+  const lista = []; let falhas = 0;
+  for (let i = 0; i < fotos.length; i++) {
+    if (parada || atual !== album) { aviso.textContent = "Análise cancelada."; return; }
+    aviso.textContent = `Olhando a foto ${i + 1} de ${fotos.length}…`;
+    try { lista.push(await avaliar(fotos[i])); } catch { falhas++; }
+  }
+  if (!lista.length) { aviso.textContent = "Não consegui abrir as fotos para analisar. Tente de novo."; return; }
+  const top = [];
+  for (const f of lista.sort((a, b) => b.nota - a.nota)) {
+    if (top.length === (n || 10)) break;
+    if (!top.some(o => parecidas(o.digital, f.digital))) top.push(f);
+  }
+  escolhidas.clear(); top.forEach(f => escolhidas.add(f.id)); atualizarSel();
+  const fim = `Selecionei ${top.length} foto(s) com mais sorrisos, nitidez e boa luz.` + (falhas ? ` ${falhas} não abriram.` : "");
+  aviso.textContent = fim; $("progresso").textContent = "✨ " + fim;
+  $("ia").close();
+  if (baixarDepois) baixarLista(fotos.filter(f => escolhidas.has(f.id)));
+}
+async function pedir(frase) {
+  frase = frase.trim();
+  if (!frase || ocupada) return;
+  ocupada = true; parada = false;
+  $("iaTexto").value = ""; dizer(frase, "eu");
+  try {
+    const nomes = albuns.map(a => a.nome);
+    let p = entender(frase, nomes);
+    // resposta à pergunta "de qual álbum?"
+    if (pendente && p.acao === "abrir") p = entender(pendente + " " + frase, nomes);
+    const pedido = pendente && p.album ? pendente + " " + frase : frase;
+    pendente = "";
+    if (p.acao === "fora") return dizer("Só ajudo com o site Reconnect: álbuns, fotos, downloads e eventos.");
+    if (p.acao === "ajuda") return dizer('Tente: "escolha as 10 melhores fotos", "baixe todas", "passe as fotos" ou "quais os próximos eventos?"');
+    if (p.acao === "albuns") return dizer(nomes.length ? "Álbuns: " + nomes.join(", ") + "." : "Ainda não há álbuns.");
+    if (p.acao === "eventos") {
+      const hoje = new Date().toLocaleDateString("sv-SE");
+      const ativos = eventos.filter(e => !e.data_evento || e.data_evento >= hoje);
+      if (!ativos.length) return dizer("Não há eventos publicados no momento.");
+      ativos.forEach(e => dizer([e.titulo, quando(e)].filter(Boolean).join(": ")));
+      return dizer("Para se inscrever, use o botão Inscreva-se na área de eventos.");
+    }
+    const a = albuns.find(x => x.nome === p.album) || ($("visor").open && atual) || (albuns.length === 1 && albuns[0]);
+    if (!a) { pendente = pedido; return dizer(nomes.length ? "De qual álbum? " + nomes.join(", ") : "Ainda não há álbuns."); }
+    if (!await abrirAlbum(a)) { $("ia").showModal(); return dizer("Não consegui listar as fotos desse álbum agora."); }
+    if (p.acao === "melhores") return await melhores(p.n, p.baixar);
+    if (p.acao === "todas" || (p.acao === "baixar" && p.todas)) { escolhidas.clear(); fotosAtuais.forEach(f => escolhidas.add(f.id)); atualizarSel(); }
+    if (p.acao === "limpar") { escolhidas.clear(); atualizarSel(); }
+    const formatoPedido = semAcento(frase).match(/\b(png|jpg|jpeg|original)\b/);
+    if (p.acao === "baixar") {
+      if (formatoPedido) { $("formato").value = formatoPedido[1]; sincFormato($("formato")); }
+      if (!escolhidas.size) { $("ia").showModal(); return dizer('Nenhuma foto selecionada. Peça "baixe todas" ou "escolha as melhores".'); }
+      $("ia").close();
+      return baixarLista(fotosAtuais.filter(f => escolhidas.has(f.id)));
+    }
+    $("ia").close();
+    if (p.acao === "apresentar") { verFoto(0); if (!tocando) $("lbPlay").click(); }
+  } finally { ocupada = false; }
+}
+
+$("abrirIa").onclick = $("iaNoAlbum").onclick = () => $("ia").showModal();
+$("ia").onclose = () => { if (ocupada && !$("visor").open) parada = true; };
+$("iaFechar").onclick = () => { parada = true; $("ia").close(); };
+$("ia").oncancel = () => parada = true;
+$("iaForm").onsubmit = e => { e.preventDefault(); pedir($("iaTexto").value); };
+const Voz = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (Voz) {
+  const voz = new Voz(); voz.lang = "pt-BR";
+  voz.onresult = e => pedir(e.results[0][0].transcript);
+  voz.onerror = e => { if (e.error !== "aborted") dizer("Não consegui ouvir. Libere o microfone ou escreva o pedido."); };
+  voz.onend = () => $("iaMic").classList.remove("ouvindo");
+  $("iaMic").hidden = false;
+  $("iaMic").onclick = () => { try { voz.start(); $("iaMic").classList.add("ouvindo"); } catch { voz.stop(); } };
+}

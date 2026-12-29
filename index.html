@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reconnect | Jovens Manancial</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Sans:wght@400;600&display=swap" rel="stylesheet">
-<link rel="icon" type="image/png" href="favicon.png">
+<link rel="icon" type="image/png" href="logo.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -52,6 +52,7 @@
     <label class="fmt">Formato
       <select id="formato"><option value="original">Original</option><option value="png">PNG</option><option value="jpg">JPG</option><option value="jpeg">JPEG</option></select>
     </label>
+    <button class="suave" id="iaNoAlbum">✨ IA</button>
     <button id="baixarTudo" disabled>Baixar</button>
   </div>
   <div id="grade" class="grade" hidden></div>
@@ -144,8 +145,20 @@
   </div>
 </dialog>
 
+<button id="abrirIa" aria-label="Falar com a IA">✨ IA</button>
+<dialog id="ia" aria-label="Assistente do Reconnect">
+  <div class="topodialog"><h2>Assistente</h2><button class="fechar" id="iaFechar" aria-label="Fechar">✕</button></div>
+  <div id="iaConversa" role="log"><p class="fala bot">Oi! Peça algo sobre o site, como "escolha as 10 melhores fotos".</p></div>
+  <form id="iaForm">
+    <input id="iaTexto" placeholder="O que você quer?" aria-label="Seu pedido" autocomplete="off" maxlength="200">
+    <button type="button" class="suave" id="iaMic" aria-label="Falar o pedido" hidden>🎤</button>
+    <button>Enviar</button>
+  </form>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="script.js"></script>
+<script src="ia.js"></script>
 </body>
 </html>
