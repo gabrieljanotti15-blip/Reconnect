@@ -200,6 +200,7 @@ async function adminIa(tipo) {
   saida.textContent = "Aguarde…";
   const r = await chamarIa({tipo, senha: senhaAdmin, provedor: $("iaProvedor").value, modelo: $("iaModelo").value, chave: $("iaChave").value});
   if (r.erro) return saida.textContent = r.erro;
+  if (typeof (tipo === "testar" ? r.ok : r.temChave) !== "boolean") return saida.textContent = 'A função "ia" está com o código errado. Cole todo o ia-funcao.ts nela e publique de novo.';
   if (tipo === "testar") return saida.textContent = "Funcionando.";
   if (r.provedor) $("iaProvedor").value = r.provedor;
   $("iaModelo").value = r.modelo; $("iaChave").value = "";
