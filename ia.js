@@ -36,7 +36,10 @@ function entender(frase, nomes) {
     album ? (tem(/\b(quando|onde|que horas|quanto|como)\b/) ? "fora" : "abrir") :
     tem(/\balbu/) ? "albuns" :
     tem(/\b(oi|ola|ajuda|o que voce|como funciona)\b/) ? "ajuda" : "fora";
-  return {acao, album, n, baixar, formato, candidatos, duvida: candidatos.length > 0, todosAlbuns: /\btod\w*( os| as)? albu/.test(t), todas: tem(/\btod/)};
+  // "todos os álbuns" ou "olhe todos" já é o pedido de escolher as melhores entre todos
+  const todosAlbuns = /\btod\w*( os| as)? albu/.test(t) || (/\b(olh|analis|procur)/.test(t) && /\btod[oa]s\b/.test(t));
+  const final = todosAlbuns && /^(albuns|fora)$/.test(acao) && !/\b(nao|quais|quantos|list\w*)\b/.test(t) ? "melhores" : acao;
+  return {acao: final, album, n, baixar, formato, candidatos, duvida: candidatos.length > 0, todosAlbuns, todas: tem(/\btod/)};
 }
 
 // nitidez (variação do laplaciano) e exposição, a partir dos pixels em RGBA
@@ -143,8 +146,9 @@ async function pedir(frase) {
     const nomes = albuns.map(a => a.nome);
     let p = entender(frase, nomes), pedido = frase;
     // resposta à pergunta "de qual álbum?"
-    if (pendente && ["abrir", "fora", "albuns"].includes(p.acao)) {
-      const junto = pendente + " " + (/^tod[oa]s$/i.test(frase) ? "todos os albuns" : frase), q = entender(junto, nomes);
+    const respostaTodos = /\btod[oa]s\b/i.test(frase);
+    if (pendente && (respostaTodos || ["abrir", "fora", "albuns"].includes(p.acao))) {
+      const junto = pendente + " " + (respostaTodos ? "todos os albuns" : frase), q = entender(junto, nomes);
       if (q.album || q.duvida || q.todosAlbuns) { p = q; pedido = junto; }
     }
     pendente = "";
