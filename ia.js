@@ -152,6 +152,19 @@ async function pedir(frase) {
       if (q.album || q.duvida || q.todosAlbuns) { p = q; pedido = junto; }
     }
     pendente = "";
+    // a IA conversa; as regras ficam em silêncio, de reserva para os comandos se ela falhar
+    const r = await perguntarIa(pedido), ia = r.erro ? null : r;
+    if (ia?.resposta) dizer(String(ia.resposta));
+    else if (!ia && ["fora", "ajuda", "albuns"].includes(p.acao)) return dizer("A IA não respondeu. " + r.erro);
+    if (ia?.acao === "responder" && p.acao !== "melhores") return;
+    if (["melhores", "todas", "limpar", "baixar", "apresentar", "abrir"].includes(ia?.acao)) {
+      const citado = nomes.includes(ia.album) ? ia.album : "";
+      // "escolha e baixe" continua sendo escolher, mesmo que a IA responda só "baixar"
+      p = {...p, acao: p.acao === "melhores" ? p.acao : ia.acao, album: citado || p.album, duvida: p.duvida && !citado,
+        todosAlbuns: p.todosAlbuns || ia.album === "todos",
+        n: Math.min(Math.max(parseInt(ia.n) || 0, 0), 100) || p.n, formato: ["png", "jpg"].includes(ia.formato) ? ia.formato : p.formato};
+    }
+    if (p.acao === "fora" || p.acao === "ajuda" || p.acao === "albuns") return;
     if (p.todosAlbuns && p.acao === "melhores") {
       const aviso = dizer("Juntando as fotos de todos os álbuns…");
       const todas = await fotosDeTodos();
@@ -159,28 +172,21 @@ async function pedir(frase) {
       if (!todas.length) return dizer("Não consegui listar as fotos agora.");
       return await melhores(p.n, p.baixar, todas);
     }
-    if (p.todosAlbuns && p.acao === "baixar") return dizer('São fotos demais para baixar de uma vez. Peça "escolha as melhores de todos os álbuns e baixe" ou diga um álbum.');
-    // a IA responde primeiro; as regras acima ficam de reserva se ela não estiver disponível
-    const r = p.acao === "melhores" && p.album ? null : await perguntarIa(pedido);
-    if (r?.acao === "responder" && r.resposta && p.acao !== "melhores") return dizer(String(r.resposta));
-    if (["melhores", "todas", "limpar", "baixar", "apresentar", "abrir"].includes(r?.acao)) {
-      const citado = nomes.includes(r.album) ? r.album : "";
-      // "escolha e baixe" continua sendo escolher, mesmo que a IA responda só "baixar"
-      p = {...p, acao: p.acao === "melhores" ? p.acao : r.acao, album: citado || p.album, duvida: p.duvida && !citado,
-        n: Math.min(Math.max(parseInt(r.n) || 0, 0), 100) || p.n, formato: ["png", "jpg"].includes(r.formato) ? r.formato : p.formato};
-    }
-    if (p.acao === "fora") return dizer("Só ajudo com o site Reconnect: álbuns, fotos, downloads e eventos.");
-    if (p.acao === "ajuda") return dizer('Tente: "escolha as 10 melhores fotos", "baixe todas", "passe as fotos" ou "quais os próximos eventos?"');
-    if (p.acao === "albuns") return dizer(nomes.length ? "Álbuns: " + nomes.join(", ") + "." : "Ainda não há álbuns.");
+    if (p.todosAlbuns && p.acao === "baixar") return dizer("Não dá para baixar todos os álbuns de uma vez.");
     if (p.acao === "eventos") {
       const hoje = new Date().toLocaleDateString("sv-SE");
       const ativos = eventos.filter(e => !e.data_evento || e.data_evento >= hoje);
       if (!ativos.length) return dizer("Não há eventos publicados no momento.");
       ativos.forEach(e => dizer([e.titulo, quando(e)].filter(Boolean).join(": ")));
-      return dizer("Para se inscrever, use o botão Inscreva-se na área de eventos.");
+      return;
     }
     const a = albuns.find(x => x.nome === p.album) || (!p.duvida && (($("visor").open && atual) || (albuns.length === 1 && albuns[0])));
-    if (!a) { pendente = pedido; return dizer(nomes.length ? "De qual álbum? " + (p.duvida ? p.candidatos : nomes).join(", ") + (p.acao === "melhores" ? ". Ou diga \"todos\"." : "") : "Ainda não há álbuns."); }
+    if (!a) {
+      pendente = pedido;
+      // a IA já perguntou; só pergunta aqui se ela não disse nada
+      if (!ia?.resposta) dizer("De qual álbum? " + (p.duvida ? p.candidatos : nomes).join(", "));
+      return;
+    }
     if (!await abrirAlbum(a)) { $("ia").showModal(); return dizer("Não consegui listar as fotos desse álbum agora."); }
     if (p.formato) { $("formato").value = p.formato; sincFormato($("formato")); }
     if (p.acao === "melhores") return await melhores(p.n, p.baixar);
@@ -224,11 +230,12 @@ async function chamarIa(body) {
     : 'Não consegui falar com a função "ia". Confira se ela foi publicada e a internet.'};
 }
 async function perguntarIa(texto) {
-  const aviso = dizer("Pensando…");
-  const r = await chamarIa({tipo: "pedido", texto, albuns: albuns.map(a => a.nome),
+  const historico = [...$("iaConversa").children].slice(-7, -1).map(p => (p.classList.contains("eu") ? "Pessoa: " : "Você: ") + p.textContent);
+  const aviso = dizer("…");
+  const r = await chamarIa({tipo: "pedido", texto, historico, albuns: albuns.map(a => a.nome),
     eventos: eventos.filter(e => !e.data_evento || e.data_evento >= new Date().toLocaleDateString("sv-SE")).map(e => [e.titulo, e.data_evento, e.horario].filter(Boolean).join(" "))});
   aviso.remove();
-  return r.erro ? null : r;
+  return r;
 }
 async function adminIa(tipo) {
   const saida = $("iaStatus");
