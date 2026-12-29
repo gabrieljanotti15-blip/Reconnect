@@ -102,7 +102,7 @@ async function melhores(n, baixarDepois) {
   }
   escolhidas.clear(); top.forEach(f => escolhidas.add(f.id)); atualizarSel();
   const fim = `Selecionei ${top.length} foto(s) com mais sorrisos, nitidez e boa luz.` + (falhas ? ` ${falhas} não abriram.` : "");
-  aviso.textContent = fim; $("progresso").textContent = "✨ " + fim;
+  aviso.textContent = fim; $("progresso").textContent = fim;
   $("ia").close();
   if (baixarDepois) baixarLista(fotos.filter(f => escolhidas.has(f.id)));
 }
@@ -150,6 +150,7 @@ $("abrirIa").onclick = $("iaNoAlbum").onclick = () => $("ia").showModal();
 $("ia").onclose = () => { if (ocupada && !$("visor").open) parada = true; };
 $("iaFechar").onclick = () => { parada = true; $("ia").close(); };
 $("ia").oncancel = () => parada = true;
+document.querySelectorAll(".iaSugestoes button").forEach(b => b.onclick = () => pedir(b.textContent));
 $("iaForm").onsubmit = e => { e.preventDefault(); pedir($("iaTexto").value); };
 const Voz = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (Voz) {

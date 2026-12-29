@@ -52,7 +52,7 @@
     <label class="fmt">Formato
       <select id="formato"><option value="original">Original</option><option value="png">PNG</option><option value="jpg">JPG</option><option value="jpeg">JPEG</option></select>
     </label>
-    <button class="suave" id="iaNoAlbum">✨ IA</button>
+    <button class="suave" id="iaNoAlbum"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.500z"/></svg>Assistente</button>
     <button id="baixarTudo" disabled>Baixar</button>
   </div>
   <div id="grade" class="grade" hidden></div>
@@ -145,15 +145,27 @@
   </div>
 </dialog>
 
-<button id="abrirIa" aria-label="Falar com a IA">✨ IA</button>
-<dialog id="ia" aria-label="Assistente do Reconnect">
-  <div class="topodialog"><h2>Assistente</h2><button class="fechar" id="iaFechar" aria-label="Fechar">✕</button></div>
-  <div id="iaConversa" role="log"><p class="fala bot">Oi! Peça algo sobre o site, como "escolha as 10 melhores fotos".</p></div>
-  <form id="iaForm">
-    <input id="iaTexto" placeholder="O que você quer?" aria-label="Seu pedido" autocomplete="off" maxlength="200">
-    <button type="button" class="suave" id="iaMic" aria-label="Falar o pedido" hidden>🎤</button>
-    <button>Enviar</button>
-  </form>
+<button id="abrirIa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.500z"/></svg><span>Assistente</span></button>
+<dialog id="ia" aria-labelledby="iaNome">
+  <div class="iaTopo">
+    <img src="logo-branca.png" alt="">
+    <div><h2 id="iaNome">Assistente</h2><p>Fotos, álbuns e eventos do Reconnect</p></div>
+    <button class="fechar" id="iaFechar" aria-label="Fechar">✕</button>
+  </div>
+  <div id="iaConversa" role="log"><p class="fala bot">Oi! O que você quer fazer? Escolha uma sugestão ou escreva seu pedido.</p></div>
+  <div class="iaBase">
+    <div class="iaSugestoes">
+      <button type="button">Escolher as 10 melhores fotos</button>
+      <button type="button">Passar as fotos</button>
+      <button type="button">Próximos eventos</button>
+      <button type="button">Baixar todas as fotos</button>
+    </div>
+    <form id="iaForm">
+      <input id="iaTexto" placeholder="Escreva seu pedido" aria-label="Seu pedido" autocomplete="off" maxlength="200">
+      <button type="button" id="iaMic" aria-label="Falar o pedido" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <button id="iaEnviar" aria-label="Enviar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+  </div>
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
