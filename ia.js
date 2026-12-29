@@ -181,7 +181,12 @@ if (Voz) {
 async function chamarIa(body) {
   if (!db) return {erro: "Configure o Supabase primeiro."};
   const {data, error} = await db.functions.invoke("ia", {body});
-  return error ? {erro: "Não achei a função \"ia\" no Supabase."} : data;
+  if (!error) return data;
+  const s = error.context?.status;
+  return {erro: s === 404 ? 'A função "ia" não existe no Supabase. Crie com esse nome exato e publique.'
+    : s === 401 ? 'A função "ia" recusou o acesso. Desligue "Verify JWT" nela.'
+    : s ? `A função "ia" deu erro ${s}. Veja os Logs dela no Supabase.`
+    : 'Não consegui falar com a função "ia". Confira se ela foi publicada e a internet.'};
 }
 async function perguntarIa(texto) {
   const aviso = dizer("Pensando…");
