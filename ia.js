@@ -122,17 +122,17 @@ async function pedir(frase) {
   $("iaTexto").value = ""; dizer(frase, "eu");
   try {
     const nomes = albuns.map(a => a.nome);
-    let p = entender(frase, nomes);
+    let p = entender(frase, nomes), pedido = frase;
     // resposta à pergunta "de qual álbum?"
-    if (pendente && p.acao === "abrir") p = entender(pendente + " " + frase, nomes);
-    const pedido = pendente && p.album ? pendente + " " + frase : frase;
+    if (pendente && p.acao === "abrir") { pedido = pendente + " " + frase; p = entender(pedido, nomes); }
     pendente = "";
-    if (p.acao === "fora") {
-      const r = await perguntarIa(pedido);
-      if (r?.acao === "responder" && r.resposta) return dizer(String(r.resposta));
-      if (["melhores", "todas", "limpar", "baixar", "apresentar", "abrir"].includes(r?.acao))
-        p = {acao: r.acao, album: nomes.includes(r.album) ? r.album : "", n: Math.min(Math.max(parseInt(r.n) || 0, 0), 100),
-          formato: ["png", "jpg"].includes(r.formato) ? r.formato : "", baixar: false, todas: false};
+    // a IA responde primeiro; as regras acima ficam de reserva se ela não estiver disponível
+    const r = await perguntarIa(pedido);
+    if (r?.acao === "responder" && r.resposta) return dizer(String(r.resposta));
+    if (["melhores", "todas", "limpar", "baixar", "apresentar", "abrir"].includes(r?.acao)) {
+      const citado = nomes.includes(r.album) ? r.album : "";
+      p = {...p, acao: r.acao, album: citado || p.album, duvida: p.duvida && !citado,
+        n: Math.min(Math.max(parseInt(r.n) || 0, 0), 100) || p.n, formato: ["png", "jpg"].includes(r.formato) ? r.formato : p.formato};
     }
     if (p.acao === "fora") return dizer("Só ajudo com o site Reconnect: álbuns, fotos, downloads e eventos.");
     if (p.acao === "ajuda") return dizer('Tente: "escolha as 10 melhores fotos", "baixe todas", "passe as fotos" ou "quais os próximos eventos?"');
@@ -165,7 +165,6 @@ $("abrirIa").onclick = $("iaNoAlbum").onclick = () => $("ia").showModal();
 $("ia").onclose = () => { if (ocupada && !$("visor").open) parada = true; };
 $("iaFechar").onclick = () => { parada = true; $("ia").close(); };
 $("ia").oncancel = () => parada = true;
-document.querySelectorAll(".iaSugestoes button").forEach(b => b.onclick = () => pedir(b.textContent));
 $("iaForm").onsubmit = e => { e.preventDefault(); pedir($("iaTexto").value); };
 const Voz = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (Voz) {
@@ -191,7 +190,7 @@ async function chamarIa(body) {
 async function perguntarIa(texto) {
   const aviso = dizer("Pensando…");
   const r = await chamarIa({tipo: "pedido", texto, albuns: albuns.map(a => a.nome),
-    eventos: eventos.map(e => [e.titulo, e.data_evento, e.horario].filter(Boolean).join(" "))});
+    eventos: eventos.filter(e => !e.data_evento || e.data_evento >= new Date().toLocaleDateString("sv-SE")).map(e => [e.titulo, e.data_evento, e.horario].filter(Boolean).join(" "))});
   aviso.remove();
   return r.erro ? null : r;
 }

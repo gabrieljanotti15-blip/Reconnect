@@ -235,9 +235,6 @@ select{font:inherit;padding:10px 12px;border:2px solid var(--ceu);border-radius:
 .fala.bot{align-self:flex-start;background:#fff;border:1px solid var(--ceu);border-bottom-left-radius:5px}
 .fala.eu{align-self:flex-end;background:var(--azul);color:#fff;border-bottom-right-radius:5px}
 .iaBase{background:#fff;border-top:1px solid var(--ceu);padding:12px 14px 14px}
-.iaSugestoes{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:12px}
-.iaSugestoes button{padding:7px 14px;border-radius:99px;border:1px solid var(--ceu);background:var(--fundo);color:var(--navy);font-size:.85rem}
-.iaSugestoes button:hover{background:var(--ceu);box-shadow:none;transform:none}
 #iaForm{display:flex;align-items:center;gap:8px}
 #iaTexto{min-width:0;border-radius:99px;padding:11px 18px}
 #iaForm button{flex:0 0 44px;width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center}
