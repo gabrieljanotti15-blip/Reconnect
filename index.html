@@ -88,7 +88,7 @@
 </dialog>
 
 <dialog id="admin">
-  <div class="topodialog escuro"><div><span class="selo">Área da liderança</span><h2>Painel admin <small>v3</small></h2></div><button class="fechar" onclick="admin.close()" aria-label="Fechar">✕</button></div>
+  <div class="topodialog escuro"><img src="logo-branca.png" alt=""><div><span class="selo">Área da liderança</span><h2>Painel admin <small>v3</small></h2></div><button class="fechar" onclick="admin.close()" aria-label="Fechar">✕</button></div>
   <div class="corpo">
     <div id="login">
       <p>Digite a senha para gerenciar os álbuns.</p>
@@ -101,10 +101,12 @@
         <button data-aba="publicar" aria-selected="true">Novo álbum</button>
         <button data-aba="albuns" id="tabAlbuns" aria-selected="false">Álbuns</button>
         <button data-aba="eventos" id="tabEventos" aria-selected="false">Eventos</button>
+        <button data-aba="ia" id="tabIa" aria-selected="false">IA</button>
         <button data-aba="ajustes" aria-selected="false">Ajustes</button>
         <button class="sair" id="sair">Sair</button>
       </div>
       <section class="aba" id="aba-publicar">
+        <h3>Novo álbum</h3>
         <label for="nome">Nome do álbum</label>
         <input id="nome" placeholder="Ex.: Retiro 2026" maxlength="60">
         <label for="link">Link da pasta do Drive</label>
@@ -113,9 +115,11 @@
         <button id="publicar">Publicar álbum</button>
       </section>
       <section class="aba" id="aba-albuns" hidden>
+        <h3>Álbuns publicados</h3>
         <div id="meus"></div>
       </section>
       <section class="aba" id="aba-eventos" hidden>
+        <h3>Novo evento</h3>
         <label for="evTitulo">Nome do evento</label>
         <input id="evTitulo" maxlength="80" placeholder="Ex.: Acampamento 2027">
         <div class="duplo2">
@@ -133,7 +137,20 @@
         <h3>Eventos publicados</h3>
         <div id="meusEventos"></div>
       </section>
+      <section class="aba" id="aba-ia" hidden>
+        <h3>Inteligência artificial</h3>
+        <p class="dica">Usada quando o assistente não entende um pedido. Só o texto é enviado, nunca as fotos.</p>
+        <label for="iaProvedor">Provedor</label>
+        <select id="iaProvedor"><option value="openai">OpenAI</option><option value="anthropic">Anthropic (Claude)</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option></select>
+        <label for="iaModelo">Modelo</label>
+        <input id="iaModelo" maxlength="100" placeholder="Nome do modelo, como aparece no provedor" autocomplete="off">
+        <label for="iaChave">Chave da API</label>
+        <input id="iaChave" type="password" placeholder="Cole a chave aqui" autocomplete="new-password">
+        <div class="duplo"><button id="iaSalvar">Salvar</button><button class="suave" id="iaTestar">Testar</button></div>
+        <p id="iaStatus" role="status"></p>
+      </section>
       <section class="aba" id="aba-ajustes" hidden>
+        <h3>Fotos do Google Drive</h3>
         <label for="api">Chave da API do Google</label>
         <input id="api" placeholder="Cole a chave aqui" autocomplete="off">
         <p class="dica">Ela faz as fotos passarem no topo e virarem capa dos álbuns.</p>

@@ -5,22 +5,31 @@ const semAcento = t => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLower
 function entender(frase, nomes) {
   let t = semAcento(frase);
   // o nome mais comprido primeiro, para "Retiro 2026" não virar "Retiro"
-  const album = [...nomes].sort((a, b) => b.length - a.length).find(n => t.includes(semAcento(n))) || "";
-  if (album) t = t.replace(semAcento(album), " ");
+  const palavras = x => " " + (semAcento(x).match(/[a-z0-9]+/g) || []).join(" ") + " ";
+  const frasePalavras = palavras(t);
+  let album = [...nomes].sort((a, b) => b.length - a.length).find(n => frasePalavras.includes(palavras(n))) || "";
+  let duvida = false;
+  if (!album) {
+    const parciais = nomes.filter(n => palavras(n).split(" ").some(w => w.length > 3 && !/^(\d+|foto|fotos|album|melhores|todas|evento|eventos)$/.test(w) && frasePalavras.includes(" " + w + " ")));
+    if (parciais.length === 1) album = parciais[0];
+    duvida = parciais.length > 1;
+  } else t = frasePalavras.replace(palavras(album), " ");
+  const formato = (t.match(/\b(png|jpg|jpeg|original)\b/) || [""])[0];
   const n = +(t.match(/\b\d{1,3}\b/) || [0])[0];
   const tem = r => r.test(t);
   const baixar = tem(/\b(baix|download|salva)/);
   const acao =
+    tem(/\bnao\b/) ? "fora" :
     tem(/\b(melhor|escolh|bonit|sorri|top\b)/) ? "melhores" :
     tem(/\b(limp|desmarc)/) ? "limpar" :
     baixar ? "baixar" :
-    tem(/\b(apresenta|slide|reproduz|pass[ae])/) ? "apresentar" :
+    tem(/\b(apresenta|slide|reproduz|(passa|passe|passar)\b)/) ? "apresentar" :
     tem(/\b(selecion|marc)/) && tem(/\btod/) ? "todas" :
     tem(/\b(evento|inscri|inscrev|agenda)/) ? "eventos" :
-    album ? "abrir" :
+    album ? (tem(/\b(quando|onde|que horas|quanto|como)\b/) ? "fora" : "abrir") :
     tem(/\balbu/) ? "albuns" :
     tem(/\b(oi|ola|ajuda|o que voce|como funciona)\b/) ? "ajuda" : "fora";
-  return {acao, album, n, baixar, todas: tem(/\btod/)};
+  return {acao, album, n, baixar, formato, duvida, todas: tem(/\btod/)};
 }
 
 // nitidez (variação do laplaciano) e exposição, a partir dos pixels em RGBA
@@ -118,6 +127,13 @@ async function pedir(frase) {
     if (pendente && p.acao === "abrir") p = entender(pendente + " " + frase, nomes);
     const pedido = pendente && p.album ? pendente + " " + frase : frase;
     pendente = "";
+    if (p.acao === "fora") {
+      const r = await perguntarIa(pedido);
+      if (r?.acao === "responder" && r.resposta) return dizer(String(r.resposta));
+      if (["melhores", "todas", "limpar", "baixar", "apresentar", "abrir"].includes(r?.acao))
+        p = {acao: r.acao, album: nomes.includes(r.album) ? r.album : "", n: Math.min(Math.max(parseInt(r.n) || 0, 0), 100),
+          formato: ["png", "jpg"].includes(r.formato) ? r.formato : "", baixar: false, todas: false};
+    }
     if (p.acao === "fora") return dizer("Só ajudo com o site Reconnect: álbuns, fotos, downloads e eventos.");
     if (p.acao === "ajuda") return dizer('Tente: "escolha as 10 melhores fotos", "baixe todas", "passe as fotos" ou "quais os próximos eventos?"');
     if (p.acao === "albuns") return dizer(nomes.length ? "Álbuns: " + nomes.join(", ") + "." : "Ainda não há álbuns.");
@@ -128,15 +144,14 @@ async function pedir(frase) {
       ativos.forEach(e => dizer([e.titulo, quando(e)].filter(Boolean).join(": ")));
       return dizer("Para se inscrever, use o botão Inscreva-se na área de eventos.");
     }
-    const a = albuns.find(x => x.nome === p.album) || ($("visor").open && atual) || (albuns.length === 1 && albuns[0]);
+    const a = albuns.find(x => x.nome === p.album) || (!p.duvida && (($("visor").open && atual) || (albuns.length === 1 && albuns[0])));
     if (!a) { pendente = pedido; return dizer(nomes.length ? "De qual álbum? " + nomes.join(", ") : "Ainda não há álbuns."); }
     if (!await abrirAlbum(a)) { $("ia").showModal(); return dizer("Não consegui listar as fotos desse álbum agora."); }
+    if (p.formato) { $("formato").value = p.formato; sincFormato($("formato")); }
     if (p.acao === "melhores") return await melhores(p.n, p.baixar);
     if (p.acao === "todas" || (p.acao === "baixar" && p.todas)) { escolhidas.clear(); fotosAtuais.forEach(f => escolhidas.add(f.id)); atualizarSel(); }
     if (p.acao === "limpar") { escolhidas.clear(); atualizarSel(); }
-    const formatoPedido = semAcento(frase).match(/\b(png|jpg|jpeg|original)\b/);
     if (p.acao === "baixar") {
-      if (formatoPedido) { $("formato").value = formatoPedido[1]; sincFormato($("formato")); }
       if (!escolhidas.size) { $("ia").showModal(); return dizer('Nenhuma foto selecionada. Peça "baixe todas" ou "escolha as melhores".'); }
       $("ia").close();
       return baixarLista(fotosAtuais.filter(f => escolhidas.has(f.id)));
@@ -161,3 +176,32 @@ if (Voz) {
   $("iaMic").hidden = false;
   $("iaMic").onclick = () => { try { voz.start(); $("iaMic").classList.add("ouvindo"); } catch { voz.stop(); } };
 }
+
+// ===== IA externa (função "ia" do Supabase) =====
+async function chamarIa(body) {
+  if (!db) return {erro: "Configure o Supabase primeiro."};
+  const {data, error} = await db.functions.invoke("ia", {body});
+  return error ? {erro: "Não achei a função \"ia\" no Supabase."} : data;
+}
+async function perguntarIa(texto) {
+  const aviso = dizer("Pensando…");
+  const r = await chamarIa({tipo: "pedido", texto, albuns: albuns.map(a => a.nome),
+    eventos: eventos.map(e => [e.titulo, e.data_evento, e.horario].filter(Boolean).join(" "))});
+  aviso.remove();
+  return r.erro ? null : r;
+}
+async function adminIa(tipo) {
+  const saida = $("iaStatus");
+  saida.textContent = "Aguarde…";
+  const r = await chamarIa({tipo, senha: senhaAdmin, provedor: $("iaProvedor").value, modelo: $("iaModelo").value, chave: $("iaChave").value});
+  if (r.erro) return saida.textContent = r.erro;
+  if (tipo === "testar") return saida.textContent = "Funcionando.";
+  if (r.provedor) $("iaProvedor").value = r.provedor;
+  $("iaModelo").value = r.modelo; $("iaChave").value = "";
+  $("iaChave").placeholder = r.temChave ? "Chave salva. Cole outra para trocar." : "Cole a chave aqui";
+  saida.textContent = r.temChave ? (tipo === "salvar" ? "Salvo." : "Chave configurada.") : "Nenhuma chave salva ainda.";
+}
+$("tabIa").addEventListener("click", () => adminIa("status"));
+$("iaSalvar").onclick = () => adminIa("salvar");
+$("iaTestar").onclick = () => adminIa("testar");
+$("sair").addEventListener("click", () => { $("iaChave").value = $("iaModelo").value = ""; $("iaStatus").textContent = ""; });
