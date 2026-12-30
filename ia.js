@@ -102,8 +102,8 @@ async function abrirAlbum(a) {
   }
   return fotosAtuais.length > 0;
 }
-async function fotosDeTodos() {
-  const porAlbum = await Promise.all(albuns.map(a => listarFotos(a.pasta)));
+async function fotosDeTodos(lista = albuns) {
+  const porAlbum = await Promise.all(lista.map(a => listarFotos(a.pasta)));
   // shortcut: até 30 fotos espalhadas por álbum para não travar o celular; aumente se ficar rápido
   return porAlbum.flatMap(l => l.filter((_, i) => i % Math.ceil(l.length / 30) === 0));
 }
@@ -128,7 +128,7 @@ async function melhores(n, baixarDepois, deTodos) {
     // mostra as escolhidas como um álbum temporário, sem pasta no Drive
     listas["ia-melhores"] = Promise.resolve(top.map(t => fotos.find(f => f.id === t.id)));
     $("ia").close(); $("visor").close();
-    await abrir({nome: "Melhores de todos os albuns", pasta: "ia-melhores"});
+    await abrir({nome: "Melhores dos álbuns", pasta: "ia-melhores"});
     $("drive").hidden = $("partilhar").hidden = true;
   }
   escolhidas.clear(); top.forEach(f => escolhidas.add(f.id)); atualizarSel();
@@ -136,6 +136,39 @@ async function melhores(n, baixarDepois, deTodos) {
   aviso.textContent = fim; $("progresso").textContent = fim;
   $("ia").close();
   if (baixarDepois) baixarLista(fotosAtuais.filter(f => escolhidas.has(f.id)));
+}
+// caixa de seleção de álbuns dentro da conversa
+function escolherAlbuns(n, baixarDepois) {
+  document.querySelector(".escolha")?.remove();
+  const caixa = el("div", "", "fala bot escolha");
+  caixa.append(el("strong", "De quais álbuns?"));
+  const marcas = albuns.map(a => {
+    const linha = el("label", ""), m = document.createElement("input");
+    m.type = "checkbox"; m.checked = $("visor").open && atual === a;
+    linha.append(m, a.nome); caixa.append(linha);
+    return m;
+  });
+  const botao = el("button", "Escolher melhores");
+  botao.type = "button";
+  botao.onclick = async () => {
+    const marcados = albuns.filter((_, i) => marcas[i].checked);
+    if (ocupada || !marcados.length) return;
+    ocupada = true; parada = false; caixa.remove();
+    dizer(marcados.map(a => a.nome).join(", "), "eu");
+    try {
+      if (marcados.length === 1) {
+        if (!await abrirAlbum(marcados[0])) { $("ia").showModal(); return dizer("Não consegui listar as fotos desse álbum agora."); }
+        return await melhores(n, baixarDepois);
+      }
+      const aviso = dizer("Juntando as fotos dos álbuns…");
+      const fotos = await fotosDeTodos(marcados);
+      aviso.remove();
+      if (!fotos.length) return dizer("Não consegui listar as fotos agora.");
+      await melhores(n, baixarDepois, fotos);
+    } finally { ocupada = false; }
+  };
+  caixa.append(botao);
+  $("iaConversa").append(caixa); caixa.scrollIntoView({block: "nearest"});
 }
 async function pedir(frase) {
   frase = frase.trim();
@@ -152,6 +185,8 @@ async function pedir(frase) {
       if (q.album || q.duvida || q.todosAlbuns) { p = q; pedido = junto; }
     }
     pendente = "";
+    // o que a própria pessoa disse, antes da IA completar
+    const citou = p.album || p.todosAlbuns;
     // a IA conversa; as regras ficam em silêncio, de reserva para os comandos se ela falhar
     const r = await perguntarIa(pedido), ia = r.erro ? null : r;
     if (ia?.resposta) dizer(String(ia.resposta));
@@ -165,6 +200,7 @@ async function pedir(frase) {
         n: Math.min(Math.max(parseInt(ia.n) || 0, 0), 100) || p.n, formato: ["png", "jpg"].includes(ia.formato) ? ia.formato : p.formato};
     }
     if (p.acao === "fora" || p.acao === "ajuda" || p.acao === "albuns") return;
+    if (p.acao === "melhores" && !citou && albuns.length > 1) return escolherAlbuns(p.n, p.baixar);
     if (p.todosAlbuns && p.acao === "melhores") {
       const aviso = dizer("Juntando as fotos de todos os álbuns…");
       const todas = await fotosDeTodos();
