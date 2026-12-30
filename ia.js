@@ -30,6 +30,8 @@ function entender(frase, nomes) {
     tem(/\b(melhor|escolh|bonit|sorri|top\b)/) ? "melhores" :
     tem(/\b(limp|desmarc)/) ? "limpar" :
     baixar ? "baixar" :
+    // "selecione 12 fotos" é pedir as 12 melhores
+    n && tem(/\b(selecion|separ|marc|peg)/) ? "melhores" :
     tem(/\b(apresenta|slide|reproduz|(passa|passe|passar)\b)/) ? "apresentar" :
     tem(/\b(selecion|marc)/) && tem(/\btod/) ? "todas" :
     tem(/\b(evento|inscri|inscrev|agenda)/) ? "eventos" :
@@ -187,6 +189,8 @@ async function pedir(frase) {
     pendente = "";
     // o que a própria pessoa disse, antes da IA completar
     const citou = p.album || p.todosAlbuns;
+    // respondeu escrevendo: a caixa antiga sai
+    document.querySelector(".escolha")?.remove();
     // a IA conversa; as regras ficam em silêncio, de reserva para os comandos se ela falhar
     const r = await perguntarIa(pedido), ia = r.erro ? null : r;
     if (ia?.resposta) dizer(String(ia.resposta));
@@ -200,7 +204,7 @@ async function pedir(frase) {
         n: Math.min(Math.max(parseInt(ia.n) || 0, 0), 100) || p.n, formato: ["png", "jpg"].includes(ia.formato) ? ia.formato : p.formato};
     }
     if (p.acao === "fora" || p.acao === "ajuda" || p.acao === "albuns") return;
-    if (p.acao === "melhores" && !citou && albuns.length > 1) return escolherAlbuns(p.n, p.baixar);
+    if (p.acao === "melhores" && !citou && albuns.length > 1) { pendente = pedido; return escolherAlbuns(p.n, p.baixar); }
     if (p.todosAlbuns && p.acao === "melhores") {
       const aviso = dizer("Juntando as fotos de todos os álbuns…");
       const todas = await fotosDeTodos();
